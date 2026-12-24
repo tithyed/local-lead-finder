@@ -138,6 +138,15 @@ export const TR = {
   excel: {
     exportButton: 'Export to Excel',
     importButton: 'Update from Excel',
+    csvImportButton: 'Import CSV',
+    csvImportTitle: 'Import Leads from CSV',
+    csvImportHint:
+      'Upload a CSV exported from gosom/google-maps-scraper. New leads are added; duplicates matching by name or website are skipped.',
+    csvImportChoose: 'Choose a CSV file',
+    csvImporting: 'Importing CSV…',
+    csvImportSuccess: 'CSV import complete.',
+    csvImportCreated: 'new leads added',
+    csvImportSkipped: 'duplicates skipped',
     dialogTitle: 'Upload Follow-Up Responses from Excel',
     dialogHint:
       'Fill in the Stage, Follow-Up Notes, Last Contact, and contact fields in the file downloaded from the app. Changes will be previewed before they are applied.',

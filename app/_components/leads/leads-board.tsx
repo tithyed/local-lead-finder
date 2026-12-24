@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -34,6 +34,7 @@ import { Plus, Download, LayoutGrid, TableProperties, Phone } from 'lucide-react
 import { HealthBadge } from '@/app/_components/search/health-badge'
 import { AiScoreBadge } from '@/app/_components/leads/ai-score-badge'
 import { ExcelImportDialog } from '@/app/_components/leads/excel-import-dialog'
+import { CsvImportDialog } from '@/app/_components/leads/csv-import-dialog'
 import { STAGES } from '@/lib/leads/stages'
 import { TR } from '@/lib/i18n/tr'
 
@@ -65,6 +66,10 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
   const [addOpen, setAddOpen] = useState(false)
   const [newLead, setNewLead] = useState({ name: '', category: '', phone: '', city: '', website: '' })
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setLeads(initialLeads)
+  }, [initialLeads])
 
   // En sıcak adaylar üstte: AI skoru olanlar önce, skorsuzlar sona.
   const filtered = useMemo(() => {
@@ -149,6 +154,7 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
             </a>
           </Button>
           <ExcelImportDialog />
+          <CsvImportDialog />
           <Dialog open={addOpen} onOpenChange={setAddOpen}>
             <DialogTrigger asChild>
               <Button className="gap-1">
