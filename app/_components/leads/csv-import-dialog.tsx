@@ -4,6 +4,8 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Dialog,
   DialogContent,
@@ -20,10 +22,19 @@ export function CsvImportDialog() {
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [batchName, setBatchName] = useState('')
+
+  function reset() {
+    setSelectedFile(null)
+    setBatchName('')
+    if (inputRef.current) inputRef.current.value = ''
+  }
 
   async function importFile(file: File) {
     const form = new FormData()
     form.append('file', file)
+    form.append('batchName', batchName)
     setBusy(true)
     try {
       const res = await fetch('/api/leads/import/csv', { method: 'POST', body: form })
@@ -37,7 +48,7 @@ export function CsvImportDialog() {
         `${TR.excel.csvImportSuccess} ${data.created} ${TR.excel.csvImportCreated}; ${data.skipped} ${TR.excel.csvImportSkipped}; ${data.skippedMissingTitle} ${TR.excel.csvImportMissingTitle}.`
       )
       setOpen(false)
-      if (inputRef.current) inputRef.current.value = ''
+      reset()
       router.refresh()
     } catch {
       toast.error(TR.common.genericError)
@@ -51,7 +62,7 @@ export function CsvImportDialog() {
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (!next && inputRef.current) inputRef.current.value = ''
+        if (!next) reset()
       }}
     >
       <DialogTrigger asChild>
@@ -73,7 +84,7 @@ export function CsvImportDialog() {
             disabled={busy}
             onClick={() => inputRef.current?.click()}
           >
-            {busy ? TR.excel.csvImporting : TR.excel.csvImportChoose}
+            {busy ? TR.excel.csvImporting : selectedFile?.name ?? TR.excel.csvImportChoose}
           </Button>
           <input
             ref={inputRef}
@@ -83,9 +94,33 @@ export function CsvImportDialog() {
             disabled={busy}
             onChange={(e) => {
               const file = e.target.files?.[0]
-              if (file) void importFile(file)
+              if (file) {
+                setSelectedFile(file)
+                setBatchName(file.name.replace(/\.csv$/i, ''))
+              }
             }}
           />
+          {selectedFile && (
+            <div className="w-full space-y-3">
+              <div className="space-y-1">
+                <Label htmlFor="csv-batch-name">{TR.leads.batchName}</Label>
+                <Input
+                  id="csv-batch-name"
+                  value={batchName}
+                  maxLength={120}
+                  onChange={(e) => setBatchName(e.target.value)}
+                />
+              </div>
+              <Button
+                type="button"
+                className="w-full"
+                disabled={busy}
+                onClick={() => void importFile(selectedFile)}
+              >
+                {busy ? TR.excel.csvImporting : TR.excel.csvImportButton}
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -22,6 +22,18 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import {
   Table,
   TableBody,
@@ -30,7 +42,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Plus, Download, LayoutGrid, TableProperties, Phone } from 'lucide-react'
+import { Plus, Download, LayoutGrid, TableProperties, Phone, Trash2 } from 'lucide-react'
 import { HealthBadge } from '@/app/_components/search/health-badge'
 import { AiScoreBadge } from '@/app/_components/leads/ai-score-badge'
 import { ExcelImportDialog } from '@/app/_components/leads/excel-import-dialog'
@@ -98,6 +110,23 @@ function reviewSummary(extra: unknown): string | null {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
+function extraRecord(extra: unknown): Record<string, unknown> | null {
+  if (extra == null || typeof extra !== 'object' || Array.isArray(extra)) return null
+  return extra as Record<string, unknown>
+}
+
+function batchName(extra: unknown): string | null {
+  const name = extraRecord(extra)?.batchName
+  return typeof name === 'string' && name.trim() ? name.trim() : null
+}
+
+function reviewCount(extra: unknown): number {
+  const count = extraRecord(extra)?.review_count
+  return typeof count === 'number' ? count : 0
+}
+
+const ALL_BATCHES = '__all__'
+
 // Kaynak lib/leads/stages.ts — mevcut import yolları kırılmasın diye buradan da dışa aktarılıyor.
 export { STAGES, stageLabel } from '@/lib/leads/stages'
 
@@ -106,23 +135,67 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
   const [leads, setLeads] = useState(initialLeads)
   const [view, setView] = useState<'board' | 'table'>('board')
   const [filter, setFilter] = useState('')
+  const [batchFilter, setBatchFilter] = useState(ALL_BATCHES)
+  const [websiteStatusFilter, setWebsiteStatusFilter] = useState('all')
+  const [sortFilter, setSortFilter] = useState('default')
   const [addOpen, setAddOpen] = useState(false)
   const [newLead, setNewLead] = useState({ name: '', category: '', phone: '', city: '', website: '' })
   const [busy, setBusy] = useState(false)
   const [healthChecking, setHealthChecking] = useState(false)
   const [healthProgress, setHealthProgress] = useState<{ done: number; total: number } | null>(null)
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
+  const [batchDeleteBusy, setBatchDeleteBusy] = useState(false)
 
   useEffect(() => {
     setLeads(initialLeads)
   }, [initialLeads])
 
-  // En sıcak adaylar üstte: AI skoru olanlar önce, skorsuzlar sona.
+  const batchNames = useMemo(
+    () =>
+      [...new Set(leads.map((lead) => batchName(lead.extra)).filter((name): name is string => !!name))]
+        .sort((a, b) => a.localeCompare(b)),
+    [leads]
+  )
+
   const filtered = useMemo(() => {
-    const base = filter
-      ? leads.filter((l) => l.name.toLowerCase().includes(filter.toLowerCase()))
-      : leads
-    return [...base].sort((a, b) => (b.aiScore ?? -1) - (a.aiScore ?? -1))
-  }, [leads, filter])
+    const selectedBatch = batchFilter.startsWith('batch:') ? batchFilter.slice(6) : null
+    const base = leads.filter((lead) => {
+      if (filter && !lead.name.toLowerCase().includes(filter.toLowerCase())) return false
+      if (selectedBatch && batchName(lead.extra) !== selectedBatch) return false
+      if (websiteStatusFilter === 'inaccessible' && lead.websiteHealth !== 'red') return false
+      if (websiteStatusFilter === 'working' && lead.websiteHealth !== 'green') return false
+      if (websiteStatusFilter === 'unknown' && lead.websiteHealth !== 'unknown') return false
+      if (websiteStatusFilter === 'blocked' && !lead.healthDetail?.botBlocked) return false
+      if (websiteStatusFilter === 'social' && !lead.healthDetail?.socialOnly) return false
+      if (websiteStatusFilter === 'parked' && !lead.healthDetail?.parkedHint) return false
+      return true
+    })
+
+    function issueRank(lead: LeadRow): number {
+      if (lead.websiteHealth === 'red') return 0
+      if (
+        lead.websiteHealth === 'yellow' ||
+        lead.healthDetail?.botBlocked ||
+        lead.healthDetail?.socialOnly ||
+        lead.healthDetail?.parkedHint
+      ) {
+        return 1
+      }
+      if (lead.websiteHealth === 'unknown') return 2
+      if (lead.websiteHealth === 'green') return 3
+      return 4
+    }
+
+    return [...base].sort((a, b) => {
+      if (sortFilter === 'reviews') {
+        return reviewCount(b.extra) - reviewCount(a.extra) || (b.aiScore ?? -1) - (a.aiScore ?? -1)
+      }
+      if (sortFilter === 'issues') {
+        return issueRank(a) - issueRank(b) || (b.aiScore ?? -1) - (a.aiScore ?? -1)
+      }
+      return (b.aiScore ?? -1) - (a.aiScore ?? -1)
+    })
+  }, [leads, filter, batchFilter, websiteStatusFilter, sortFilter])
 
   async function changeStage(id: string, stage: string) {
     const prev = leads
@@ -166,7 +239,7 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
   }
 
   async function checkUnknownWebsites() {
-    const targets = leads.filter((lead) => lead.websiteHealth === 'unknown' && lead.website)
+    const targets = filtered.filter((lead) => lead.websiteHealth === 'unknown' && lead.website)
     if (targets.length === 0) {
       toast.info(TR.health.noUnknownWebsites)
       return
@@ -200,6 +273,36 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
     }
   }
 
+  function removeDeletedLead(id: string) {
+    setLeads((current) => current.filter((lead) => lead.id !== id))
+    router.refresh()
+  }
+
+  const selectedBatchName = batchFilter.startsWith('batch:') ? batchFilter.slice(6) : null
+
+  async function deleteBatch() {
+    if (!selectedBatchName) return
+    setBatchDeleteBusy(true)
+    try {
+      const res = await fetch(
+        `/api/leads/import/csv?batchName=${encodeURIComponent(selectedBatchName)}`,
+        { method: 'DELETE' }
+      )
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error ?? TR.common.genericError)
+
+      setLeads((current) => current.filter((lead) => batchName(lead.extra) !== selectedBatchName))
+      setBatchFilter(ALL_BATCHES)
+      setBatchDeleteOpen(false)
+      toast.success(`${TR.leads.batchDeleted} ${data.deleted}`)
+      router.refresh()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : TR.common.genericError)
+    } finally {
+      setBatchDeleteBusy(false)
+    }
+  }
+
   // Dışa aktarım sunucuda üretilir: biçimlendirme + açılır listeler istemcide mümkün değil
   // ve tabloya yüklenen 1000 kayıt limitine takılmadan tüm liste indirilebilir.
   const exportHref = filter ? `/api/leads/export?q=${encodeURIComponent(filter)}` : '/api/leads/export'
@@ -208,13 +311,81 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">{TR.leads.title}</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             placeholder={TR.searchPage.colName + '…'}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="w-48"
           />
+          <Select value={batchFilter} onValueChange={setBatchFilter}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder={TR.leads.batchFilter} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_BATCHES}>{TR.leads.allBatches}</SelectItem>
+              {batchNames.map((name) => (
+                <SelectItem key={name} value={`batch:${name}`}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={websiteStatusFilter} onValueChange={setWebsiteStatusFilter}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder={TR.leads.websiteStatusFilter} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{TR.common.all}</SelectItem>
+              <SelectItem value="inaccessible">{TR.leads.statusInaccessible}</SelectItem>
+              <SelectItem value="working">{TR.leads.statusWorking}</SelectItem>
+              <SelectItem value="unknown">{TR.leads.statusUnknown}</SelectItem>
+              <SelectItem value="blocked">{TR.leads.statusBlocked}</SelectItem>
+              <SelectItem value="social">{TR.leads.statusSocialOnly}</SelectItem>
+              <SelectItem value="parked">{TR.leads.statusParked}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sortFilter} onValueChange={setSortFilter}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder={TR.leads.sortBy} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">{TR.leads.sortDefault}</SelectItem>
+              <SelectItem value="reviews">{TR.leads.sortHighestReviews}</SelectItem>
+              <SelectItem value="issues">{TR.leads.sortBrokenFirst}</SelectItem>
+            </SelectContent>
+          </Select>
+          {selectedBatchName && (
+            <AlertDialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="gap-1 text-destructive">
+                  <Trash2 className="h-4 w-4" />
+                  {TR.leads.deleteBatch}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{TR.leads.deleteBatch}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {TR.leads.deleteBatchConfirm.replace('{batch}', selectedBatchName)}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{TR.common.cancel}</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-destructive-foreground"
+                    disabled={batchDeleteBusy}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      void deleteBatch()
+                    }}
+                  >
+                    {TR.common.delete}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -309,7 +480,9 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-16 text-center text-muted-foreground">{TR.leads.noLeads}</p>
+        <p className="py-16 text-center text-muted-foreground">
+          {leads.length === 0 ? TR.leads.noLeads : TR.leads.noFilterResults}
+        </p>
       ) : view === 'board' ? (
         <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
           {STAGES.map((stage) => {
@@ -324,12 +497,29 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
                   {items.map((lead) => (
                     <Card key={lead.id} className="shadow-sm">
                       <CardContent className="space-y-2 p-3">
-                        <Link
-                          href={`/app/leads/${lead.id}`}
-                          className="block text-sm font-medium hover:underline"
-                        >
-                          {lead.name}
-                        </Link>
+                        <div className="flex items-start justify-between gap-1">
+                          <Link
+                            href={`/app/leads/${lead.id}`}
+                            className="text-sm font-medium hover:underline"
+                          >
+                            {lead.name}
+                          </Link>
+                          <DeleteLeadButton leadId={lead.id} name={lead.name} onDeleted={removeDeletedLead} />
+                        </div>
+                        {(lead.category || batchName(lead.extra)) && (
+                          <div className="flex flex-wrap gap-1">
+                            {lead.category && (
+                              <Badge variant="secondary" className="text-[10px] font-normal">
+                                {lead.category}
+                              </Badge>
+                            )}
+                            {batchName(lead.extra) && (
+                              <Badge variant="outline" className="text-[10px] font-normal">
+                                {batchName(lead.extra)}
+                              </Badge>
+                            )}
+                          </div>
+                        )}
                         <div className="flex items-center justify-between gap-1">
                           <div className="flex items-center gap-1">
                             <HealthBadge
@@ -392,6 +582,7 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
                 <TableHead>Reviews</TableHead>
                 <TableHead className="w-20">{TR.ai.scoreColumn}</TableHead>
                 <TableHead>{TR.leads.stageLabel}</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -439,6 +630,9 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
                       </SelectContent>
                     </Select>
                   </TableCell>
+                  <TableCell>
+                    <DeleteLeadButton leadId={lead.id} name={lead.name} onDeleted={removeDeletedLead} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -446,5 +640,70 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
         </div>
       )}
     </div>
+  )
+}
+
+function DeleteLeadButton({
+  leadId,
+  name,
+  onDeleted,
+}: {
+  leadId: string
+  name: string
+  onDeleted: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function confirmDelete() {
+    setBusy(true)
+    try {
+      const res = await fetch(`/api/leads/${leadId}`, { method: 'DELETE' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error ?? TR.common.genericError)
+      onDeleted(leadId)
+      toast.success(TR.leads.deleted)
+      setOpen(false)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : TR.common.genericError)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+          aria-label={`${TR.common.delete}: ${name}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{TR.leads.deleteLead}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {name}. {TR.leads.deleteLeadConfirm}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{TR.common.cancel}</AlertDialogCancel>
+          <AlertDialogAction
+            className="bg-destructive text-destructive-foreground"
+            disabled={busy}
+            onClick={(event) => {
+              event.preventDefault()
+              void confirmDelete()
+            }}
+          >
+            {TR.common.delete}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

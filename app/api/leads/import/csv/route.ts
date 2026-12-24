@@ -33,6 +33,17 @@ export async function POST(req: NextRequest) {
     if (file.size > MAX_FILE_SIZE) {
       return NextResponse.json({ error: 'The CSV file exceeds the 10 MB limit.' }, { status: 400 })
     }
+    const formBatchName = form.get('batchName')
+    if (formBatchName != null && typeof formBatchName !== 'string') {
+      return NextResponse.json({ error: 'Invalid batch name.' }, { status: 400 })
+    }
+    const batchName = (formBatchName?.trim() || file.name.replace(/\.csv$/i, '')).trim()
+    if (!batchName || batchName.length > 120) {
+      return NextResponse.json(
+        { error: 'Batch / List Name must be between 1 and 120 characters.' },
+        { status: 400 }
+      )
+    }
 
     let rows: GosomCsvLead[]
     let skippedMissingTitle: number
@@ -81,6 +92,7 @@ export async function POST(req: NextRequest) {
               ...(row.reviewRating != null ? { review_rating: row.reviewRating } : {}),
               ...(row.reviewCount != null ? { review_count: row.reviewCount } : {}),
               ...(row.emails.length > 0 ? { emails: row.emails } : {}),
+              batchName,
             },
           }
         })
@@ -102,7 +114,39 @@ export async function POST(req: NextRequest) {
       created,
       skipped: rows.length - created,
       skippedMissingTitle,
+      batchName,
     })
+  } catch (e) {
+    return apiError(e)
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const ctx = await getSessionContext()
+    const tenantId = requireTenant(ctx)
+    const batchName = req.nextUrl.searchParams.get('batchName')?.trim()
+    if (!batchName || batchName.length > 120) {
+      return NextResponse.json({ error: 'A valid batch name is required.' }, { status: 400 })
+    }
+
+    const csvLeads = await prisma.lead.findMany({
+      where: { tenantId, dataSource: 'csv_import' },
+      select: { id: true, extra: true },
+    })
+    const ids = csvLeads
+      .filter(
+        (lead) =>
+          lead.extra != null &&
+          typeof lead.extra === 'object' &&
+          !Array.isArray(lead.extra) &&
+          lead.extra.batchName === batchName
+      )
+      .map((lead) => lead.id)
+
+    if (ids.length === 0) return NextResponse.json({ deleted: 0 })
+    const result = await prisma.lead.deleteMany({ where: { tenantId, id: { in: ids } } })
+    return NextResponse.json({ deleted: result.count })
   } catch (e) {
     return apiError(e)
   }
