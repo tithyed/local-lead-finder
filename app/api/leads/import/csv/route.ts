@@ -35,15 +35,18 @@ export async function POST(req: NextRequest) {
     }
 
     let rows: GosomCsvLead[]
+    let skippedMissingTitle: number
     try {
-      rows = parseGosomCsv(await file.text())
+      const parsed = parseGosomCsv(await file.text())
+      rows = parsed.rows
+      skippedMissingTitle = parsed.skippedRows
     } catch (e) {
       return NextResponse.json(
         { error: e instanceof Error ? e.message : 'The CSV file could not be parsed.' },
         { status: 400 }
       )
     }
-    if (rows.length > MAX_ROWS) {
+    if (rows.length + skippedMissingTitle > MAX_ROWS) {
       return NextResponse.json(
         { error: `The CSV file cannot contain more than ${MAX_ROWS} rows.` },
         { status: 400 }
@@ -98,6 +101,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       created,
       skipped: rows.length - created,
+      skippedMissingTitle,
     })
   } catch (e) {
     return apiError(e)

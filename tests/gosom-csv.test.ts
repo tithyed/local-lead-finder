@@ -5,16 +5,18 @@ import {
 } from '@/lib/leads/gosom-csv'
 
 describe('gosom CSV import', () => {
-  it('parses scraper headers, quoted fields, review values, and email lists', () => {
-    const rows = parseGosomCsv(
-      '\uFEFFtitle,category,address,phone,website,review_rating,review_count,emails\n' +
-        '"North, South Cafe",Cafe,"123 Main St, Suite 4",555-0100,https://example.com/,4.7,125,"[""hello@example.com"",""sales@example.com""]"\n'
+  it('normalizes BOM/case in headers, preserves quoted multiline fields, and skips blank rows', () => {
+    const result = parseGosomCsv(
+      '\uFEFFTITLE,CATEGORY,ADDRESS,PHONE,WEBSITE,REVIEW_RATING,REVIEW_COUNT,EMAILS\n' +
+        '"North, South Cafe",Cafe,"123 Main\nSt, Suite 4",555-0100,https://example.com/,4.7,125,"[""hello@example.com"",""sales@example.com""]"\n' +
+        '\n' +
+        ',Cafe,,,,,,\n'
     )
 
-    expect(rows[0]).toMatchObject({
+    expect(result.rows[0]).toMatchObject({
       name: 'North, South Cafe',
       category: 'Cafe',
-      address: '123 Main St, Suite 4',
+      address: '123 Main\nSt, Suite 4',
       phone: '555-0100',
       website: 'https://example.com/',
       email: 'hello@example.com',
@@ -22,10 +24,14 @@ describe('gosom CSV import', () => {
       reviewRating: 4.7,
       reviewCount: 125,
     })
+    expect(result.skippedRows).toBe(2)
   })
 
-  it('rejects rows without a title', () => {
-    expect(() => parseGosomCsv('title,category\n,Cafe')).toThrow('Row 2 is missing the required title.')
+  it('skips rows without a title and rejects files without a title column', () => {
+    expect(parseGosomCsv('title,category\n,Cafe').skippedRows).toBe(1)
+    expect(() => parseGosomCsv('name,category\nShop,Cafe')).toThrow(
+      'The CSV file is missing the required "title" column.'
+    )
   })
 
   it('skips duplicates by normalized name or website, including duplicates in the file', () => {
@@ -36,7 +42,7 @@ describe('gosom CSV import', () => {
         'Different Name,Other,,,,,,\n' +
         'New Business,Cafe,,,https://www.example.com/,,,'
     )
-    const newRows = excludeDuplicateGosomLeads(rows, [
+    const newRows = excludeDuplicateGosomLeads(rows.rows, [
       { name: ' same   name ', website: null },
       { name: 'Existing', website: 'https://example.com' },
     ])

@@ -147,6 +147,7 @@ export const TR = {
     csvImportSuccess: 'CSV import complete.',
     csvImportCreated: 'new leads added',
     csvImportSkipped: 'duplicates skipped',
+    csvImportMissingTitle: 'rows without a title skipped',
     dialogTitle: 'Upload Follow-Up Responses from Excel',
     dialogHint:
       'Fill in the Stage, Follow-Up Notes, Last Contact, and contact fields in the file downloaded from the app. Changes will be previewed before they are applied.',

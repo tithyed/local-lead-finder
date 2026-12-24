@@ -12,6 +12,11 @@ export interface GosomCsvLead {
   reviewCount: number | null
 }
 
+export interface GosomCsvParseResult {
+  rows: GosomCsvLead[]
+  skippedRows: number
+}
+
 function value(row: Record<string, string>, key: string): string {
   return String(row[key] ?? '').trim()
 }
@@ -36,22 +41,35 @@ function parseNumber(raw: string): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-export function parseGosomCsv(text: string): GosomCsvLead[] {
+export function parseGosomCsv(text: string): GosomCsvParseResult {
+  let hasTitleColumn = false
   const records = parse(text, {
     bom: true,
-    columns: (headers: string[]) => headers.map((header) => header.trim().toLowerCase()),
-    skip_empty_lines: true,
+    columns: (headers: string[]) => {
+      const normalized = headers.map((header) =>
+        header.replace(/^\uFEFF+/, '').trim().toLocaleLowerCase('en-US')
+      )
+      hasTitleColumn = normalized.includes('title')
+      return normalized
+    },
+    skip_empty_lines: false,
     trim: true,
+    relax_column_count: true,
   }) as Record<string, string>[]
 
+  if (!hasTitleColumn) throw new Error('The CSV file is missing the required "title" column.')
   if (records.length === 0) throw new Error('The CSV file contains no data rows.')
 
-  return records.map((row, index) => {
+  let skippedRows = 0
+  const rows = records.flatMap((row) => {
     const name = value(row, 'title')
-    if (!name) throw new Error(`Row ${index + 2} is missing the required title.`)
+    if (!name || Object.values(row).every((field) => !String(field ?? '').trim())) {
+      skippedRows++
+      return []
+    }
     const emails = parseEmails(value(row, 'emails'))
 
-    return {
+    return [{
       name,
       category: value(row, 'category') || null,
       address: value(row, 'address') || null,
@@ -61,8 +79,10 @@ export function parseGosomCsv(text: string): GosomCsvLead[] {
       emails,
       reviewRating: parseNumber(value(row, 'review_rating')),
       reviewCount: parseNumber(value(row, 'review_count')),
-    }
+    }]
   })
+
+  return { rows, skippedRows }
 }
 
 export function normalizeLeadName(name: string): string {

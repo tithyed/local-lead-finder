@@ -34,7 +34,7 @@ export function CsvImportDialog() {
       }
 
       toast.success(
-        `${TR.excel.csvImportSuccess} ${data.created} ${TR.excel.csvImportCreated}; ${data.skipped} ${TR.excel.csvImportSkipped}.`
+        `${TR.excel.csvImportSuccess} ${data.created} ${TR.excel.csvImportCreated}; ${data.skipped} ${TR.excel.csvImportSkipped}; ${data.skippedMissingTitle} ${TR.excel.csvImportMissingTitle}.`
       )
       setOpen(false)
       if (inputRef.current) inputRef.current.value = ''
