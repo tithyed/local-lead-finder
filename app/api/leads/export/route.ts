@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
       headers: {
         'Content-Type':
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="musteri-adaylari-${date}.xlsx"`,
+        'Content-Disposition': `attachment; filename="leads-${date}.xlsx"`,
         'Cache-Control': 'no-store',
       },
     })

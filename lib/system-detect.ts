@@ -10,46 +10,46 @@ interface SystemPattern {
 }
 
 const SYSTEM_PATTERNS: Record<string, SystemPattern> = {
-  'QR Menü': {
+  'QR Menu': {
     signals: [
       'qr menü', 'qr menu', 'qrmenu', 'menulux', 'kolay menu', 'kolaymenu',
       'masamenu', 'menuapp', 'isimenu', 'scaneat', 'qrcd.me', 'easymenu',
       'menustart', 'menuino', 'menudirekt', 'qrcodemenu', 'menüqr',
     ],
-    positiveHint: 'QR menü hizmeti tespit edildi',
+    positiveHint: 'QR menu service detected',
   },
-  'Randevu Sistemi': {
+  'Appointment System': {
     signals: [
       'online randevu', 'randevu al', 'fresha.com', 'bookify', 'salonist',
       'setmore', 'salonbook', 'mybookings', 'appointment booking',
       'salonappy', 'randevuapp', 'salonlife', 'bookingkit', 'planmydate',
     ],
-    positiveHint: 'Online randevu sistemi tespit edildi',
+    positiveHint: 'Online appointment system detected',
   },
-  'Sadakat Programı': {
+  'Loyalty Program': {
     signals: [
       'sadakat program', 'loyalty program', 'puan kazan', 'üye ol kazan',
       'sadıkkart', 'müşteri kartı', 'loyalty card', 'sadakat kartı',
     ],
-    positiveHint: 'Sadakat programı tespit edildi',
+    positiveHint: 'Loyalty program detected',
   },
-  'POS Entegrasyonu': {
+  'POS Integration': {
     signals: [
       'pos sistem', 'pos integration', 'simpra', 'logo restoran', 'mikropos',
       'gastronaut pos', 'datapos',
     ],
-    positiveHint: 'POS sistemi izi tespit edildi',
+    positiveHint: 'POS system detected',
   },
-  'Dijital Pazarlama': {
+  'Digital Marketing': {
     signals: [
       'google ads', 'meta pixel', 'fbq(', 'gtag(', 'mailchimp', 'sendpulse',
       'klaviyo', 'hubspot',
     ],
-    positiveHint: 'Dijital pazarlama altyapısı tespit edildi',
+    positiveHint: 'Digital marketing infrastructure detected',
   },
-  'Muhasebe Yazılımı': {
+  'Accounting Software': {
     signals: ['logo muhasebe', 'mikro yazılım', 'eta sql', 'parasut', 'bizimhesap'],
-    positiveHint: 'Muhasebe yazılımı izi tespit edildi',
+    positiveHint: 'Accounting software detected',
   },
 };
 
@@ -62,7 +62,7 @@ export interface DetectResult {
 }
 
 function normalizeUrl(raw: string): string | null {
-  if (!raw || raw === 'Bilinmiyor') return null;
+  if (!raw || raw === 'Bilinmiyor' || raw === 'Unknown') return null;
   try {
     const u = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
     return u.toString();
@@ -77,11 +77,11 @@ export async function detectExistingSystem(
 ): Promise<DetectResult> {
   const pattern = SYSTEM_PATTERNS[urun];
   if (!pattern) {
-    return { status: 'unsupported', message: 'Bu ürün için otomatik tespit yok' };
+    return { status: 'unsupported', message: 'No automatic detection is available for this product' };
   }
   const url = normalizeUrl(websiteUrl);
   if (!url) {
-    return { status: 'no_website', message: 'Web sitesi yok' };
+    return { status: 'no_website', message: 'No website' };
   }
 
   const controller = new AbortController();
@@ -99,7 +99,7 @@ export async function detectExistingSystem(
     clearTimeout(timer);
 
     if (!res.ok) {
-      return { status: 'unreachable', message: `Site cevap vermedi (${res.status})` };
+      return { status: 'unreachable', message: `Website did not respond (${res.status})` };
     }
 
     const reader = res.body?.getReader();
@@ -123,13 +123,13 @@ export async function detectExistingSystem(
     if (hit) {
       return { status: 'has', message: `${pattern.positiveHint}` };
     }
-    return { status: 'not_found', message: `${urun} izi bulunamadı` };
+    return { status: 'not_found', message: `No trace of ${urun} was found` };
   } catch (err: any) {
     clearTimeout(timer);
     if (err?.name === 'AbortError') {
-      return { status: 'unreachable', message: 'Site cevap vermedi (timeout)' };
+      return { status: 'unreachable', message: 'Website did not respond (timeout)' };
     }
-    return { status: 'unreachable', message: 'Site tarama hatası' };
+    return { status: 'unreachable', message: 'Website scan failed' };
   }
 }
 
@@ -149,7 +149,7 @@ export async function detectExistingSystemBatch(
       try {
         results.set(item.id, await detectExistingSystem(item.website, urun));
       } catch {
-        results.set(item.id, { status: 'unreachable', message: 'Hata' });
+        results.set(item.id, { status: 'unreachable', message: 'Error' });
       }
     }
   }

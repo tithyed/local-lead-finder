@@ -24,7 +24,7 @@ export class AuthError extends Error {
 export async function getSessionContext(): Promise<SessionContext> {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) {
-    throw new AuthError(401, 'Oturum bulunamadı. Lütfen tekrar giriş yapın.')
+    throw new AuthError(401, 'Session not found. Please sign in again.')
   }
   const role = (session.user.role ?? 'tenant_owner') as Role
   const tenantId = session.user.tenantId ?? null
@@ -36,7 +36,7 @@ export async function getSessionContext(): Promise<SessionContext> {
     select: { id: true },
   })
   if (!user) {
-    throw new AuthError(401, 'Oturumunuz geçersiz. Lütfen tekrar giriş yapın.')
+    throw new AuthError(401, 'Your session is invalid. Please sign in again.')
   }
 
   if (tenantId) {
@@ -45,10 +45,10 @@ export async function getSessionContext(): Promise<SessionContext> {
       select: { status: true },
     })
     if (!tenant) {
-      throw new AuthError(403, 'Hesabınıza bağlı çalışma alanı bulunamadı.')
+      throw new AuthError(403, 'No workspace is associated with your account.')
     }
     if (tenant.status === 'suspended' && role !== 'super_admin') {
-      throw new AuthError(403, 'Çalışma alanınız askıya alınmış. Yöneticinizle iletişime geçin.')
+      throw new AuthError(403, 'Your workspace is suspended. Contact your administrator.')
     }
   }
 
@@ -57,14 +57,14 @@ export async function getSessionContext(): Promise<SessionContext> {
 
 export function requireTenant(ctx: SessionContext): string {
   if (!ctx.tenantId) {
-    throw new AuthError(403, 'Bu işlem bir çalışma alanı gerektirir.')
+    throw new AuthError(403, 'This action requires a workspace.')
   }
   return ctx.tenantId
 }
 
 export function requireSuperAdmin(ctx: SessionContext): void {
   if (ctx.role !== 'super_admin') {
-    throw new AuthError(403, 'Bu işlem için yönetici yetkisi gerekir.')
+    throw new AuthError(403, 'Administrator privileges are required for this action.')
   }
 }
 
@@ -75,7 +75,7 @@ export function apiError(e: unknown): NextResponse {
   }
   console.error('[api]', e)
   return NextResponse.json(
-    { error: 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.' },
+    { error: 'An unexpected error occurred. Please try again.' },
     { status: 500 }
   )
 }

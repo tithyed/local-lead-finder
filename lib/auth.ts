@@ -9,10 +9,10 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   providers: [
     CredentialsProvider({
-      name: 'Kullanıcı adı ile giriş',
+      name: 'Sign in with username',
       credentials: {
-        username: { label: 'Kullanıcı Adı', type: 'text' },
-        password: { label: 'Şifre', type: 'password' },
+        username: { label: 'Username', type: 'text' },
+        password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
         if (!credentials?.username || !credentials.password) return null

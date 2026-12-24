@@ -56,14 +56,14 @@ async function getAdapter(
     case AI_SEARCH_SOURCE:
       return createAiSearchAdapter(await getAiClient(AI_SEARCH_SOURCE))
     default:
-      throw new AuthError(400, 'Bu veri kaynağı henüz desteklenmiyor.')
+      throw new AuthError(400, 'This data source is not supported yet.')
   }
 }
 
 export async function resolveSource(ctx: SessionContext, sourceCode: string) {
   const source = await prismaUnscoped.searchSource.findUnique({ where: { code: sourceCode } })
   if (!source || !source.enabledGlobally) {
-    throw new AuthError(400, 'Bu veri kaynağı şu anda kullanılamıyor.')
+    throw new AuthError(400, 'This data source is currently unavailable.')
   }
   return source
 }
@@ -73,14 +73,14 @@ async function resolveCoords(params: EngineParams): Promise<{ lat: number; lng: 
     return { lat: params.lat, lng: params.lng }
   }
   if (!params.city) {
-    throw new AuthError(400, 'Şehir veya koordinat belirtmelisiniz.')
+    throw new AuthError(400, 'Specify a city or coordinates.')
   }
   const query = params.district
-    ? `${params.district}, ${params.city}, Türkiye`
-    : `${params.city}, Türkiye`
+    ? `${params.district}, ${params.city}, Turkey`
+    : `${params.city}, Turkey`
   const coords = await geocode(query)
   if (!coords) {
-    throw new AuthError(400, `Konum bulunamadı: ${query}. Yazımı kontrol edin.`)
+    throw new AuthError(400, `Location not found: ${query}. Check the spelling.`)
   }
   return coords
 }
@@ -132,7 +132,7 @@ async function applyAiScores(
     }))
 
     const scores = await scoreProspects(client, product, items, (done, total) => {
-      onProgress(`Adaylar AI ile skorlanıyor… (${done}/${total})`, 88)
+      onProgress(`Scoring leads with AI… (${done}/${total})`, 88)
     })
 
     for (const item of results) {
@@ -150,8 +150,8 @@ async function applyAiScores(
     // En sıcak adaylar üste: önce AI skoru, skoru olmayanlar site durumuna göre.
     results.sort((a, b) => (b.aiScore ?? -1) - (a.aiScore ?? -1))
   } catch (e) {
-    const detail = e instanceof AiError || e instanceof Error ? e.message : 'bilinmeyen hata'
-    onProgress(`AI skorlama atlandı: ${detail}`, 92)
+    const detail = e instanceof AiError || e instanceof Error ? e.message : 'unknown error'
+    onProgress(`AI scoring skipped: ${detail}`, 92)
   }
 }
 
@@ -170,7 +170,7 @@ export async function runInteractiveSearch(
 
   const adapter = await getAdapter(sourceCode, source)
 
-  onProgress('Konum çözümleniyor…', 5)
+  onProgress('Resolving location…', 5)
   const coords = await resolveCoords(params)
 
   const search = await prismaUnscoped.$transaction(async (tx) => {
@@ -189,7 +189,7 @@ export async function runInteractiveSearch(
   })
 
   try {
-    onProgress('İşletmeler aranıyor…', 15)
+    onProgress('Searching businesses…', 15)
     const prospects = await adapter.search({
       categoryKey: params.categoryKey,
       categoryText: params.categoryText,
@@ -201,7 +201,7 @@ export async function runInteractiveSearch(
       district: params.district,
     })
 
-    onProgress(`${prospects.length} işletme bulundu, web siteleri kontrol ediliyor…`, 45)
+    onProgress(`Found ${prospects.length} businesses; checking websites…`, 45)
 
     // Filtre no_website ise sitesi olanları kontrol etmeye gerek yok
     const needsCheck =
@@ -212,7 +212,7 @@ export async function runInteractiveSearch(
       ? await checkWebsiteHealthBatch(needsCheck)
       : new Map<Prospect, HealthResult>()
 
-    onProgress('Sonuçlar hazırlanıyor…', 80)
+    onProgress('Preparing results…', 80)
 
     const withHealth = prospects.map((p) => {
       const health: HealthResult = p.website
@@ -266,7 +266,7 @@ export async function runInteractiveSearch(
     }
 
     if (enrichWithAi && results.length > 0) {
-      onProgress('Adaylar AI ile skorlanıyor…', 88)
+      onProgress('Scoring leads with AI…', 88)
       await applyAiScores(results, params.product ?? DEFAULT_PRODUCT, onProgress)
     }
 
@@ -278,7 +278,7 @@ export async function runInteractiveSearch(
   } catch (e) {
     await prismaUnscoped.search.update({
       where: { id: search.id },
-      data: { status: 'failed', error: e instanceof Error ? e.message : 'Bilinmeyen hata', finishedAt: new Date() },
+      data: { status: 'failed', error: e instanceof Error ? e.message : 'Unknown error', finishedAt: new Date() },
     })
     throw e
   }

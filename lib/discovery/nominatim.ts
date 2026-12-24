@@ -32,7 +32,7 @@ export async function geocode(query: string): Promise<GeocodeResult | null> {
     },
   })
   if (!res.ok) {
-    throw new Error(`Nominatim geocoding hatası (${res.status})`)
+    throw new Error(`Nominatim geocoding error (${res.status})`)
   }
   const data = (await res.json()) as Array<{ lat: string; lon: string; boundingbox?: string[] }>
   if (!data.length) return null

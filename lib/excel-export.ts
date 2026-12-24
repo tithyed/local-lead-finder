@@ -3,20 +3,20 @@ import type { Lead } from './types';
 
 const HEADER_MAP: Record<string, string> = {
   '#': 'id',
-  'İşletme Adı': 'isletme_adi',
-  'Sektör': 'sektor',
-  'Adres': 'adres',
-  'İlçe': 'ilce',
-  'Şehir': 'sehir',
-  'Telefon': 'telefon',
+  'Business Name': 'isletme_adi',
+  'Sector': 'sektor',
+  'Address': 'adres',
+  'District': 'ilce',
+  'City': 'sehir',
+  'Phone': 'telefon',
   'Website': 'website',
-  'Büyüklük': 'buyukluk',
-  'Dijital Hazırlık': 'dijital_hazirlik',
-  'Dönüşüm Skoru': 'donusum_skoru',
-  'Notlar': 'notlar',
-  'Ek Puan': 'heycalli_puan',
-  'Yorum Sayısı': 'yorum_sayisi',
-  'Mevcut Sistem': 'mevcut_sistem',
+  'Size': 'buyukluk',
+  'Digital Readiness': 'dijital_hazirlik',
+  'Conversion Score': 'donusum_skoru',
+  'Notes': 'notlar',
+  'Additional Score': 'heycalli_puan',
+  'Review Count': 'yorum_sayisi',
+  'Current System': 'mevcut_sistem',
 };
 
 export function exportToExcel(
@@ -30,23 +30,23 @@ export function exportToExcel(
     : (sektor || 'liste');
   const headers: Record<string, string> = {
     id: '#',
-    isletme_adi: 'İşletme Adı',
-    sektor: 'Sektör',
-    adres: 'Adres',
-    ilce: 'İlçe',
-    sehir: 'Şehir',
-    telefon: 'Telefon',
+    isletme_adi: 'Business Name',
+    sektor: 'Sector',
+    adres: 'Address',
+    ilce: 'District',
+    sehir: 'City',
+    telefon: 'Phone',
     website: 'Website',
-    buyukluk: 'Büyüklük',
-    dijital_hazirlik: 'Dijital Hazırlık',
-    donusum_skoru: 'Dönüşüm Skoru',
-    notlar: 'Notlar',
+    buyukluk: 'Size',
+    dijital_hazirlik: 'Digital Readiness',
+    donusum_skoru: 'Conversion Score',
+    notlar: 'Notes',
   };
 
   if (includeHeycalli) {
-    headers['heycalli_puan'] = 'Ek Puan';
-    headers['yorum_sayisi'] = 'Yorum Sayısı';
-    headers['mevcut_sistem'] = 'Mevcut Sistem';
+    headers['heycalli_puan'] = 'Additional Score';
+    headers['yorum_sayisi'] = 'Review Count';
+    headers['mevcut_sistem'] = 'Current System';
   }
 
   const headerKeys = Object.keys(headers);
@@ -74,7 +74,7 @@ export function exportToExcel(
   ws['!cols'] = colWidths;
 
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Müşteri Listesi');
+  XLSX.utils.book_append_sheet(wb, ws, 'Customer List');
 
   const now = new Date();
   const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
@@ -92,14 +92,14 @@ export function importFromExcel(file: File): Promise<Lead[]> {
         const wb = XLSX.read(data, { type: 'array' });
         const sheetName = wb.SheetNames[0];
         if (!sheetName) {
-          reject(new Error('Excel dosyasında sayfa bulunamadı.'));
+          reject(new Error('No worksheet was found in the Excel file.'));
           return;
         }
         const ws = wb.Sheets[sheetName];
         const jsonRows: any[] = XLSX.utils.sheet_to_json(ws);
 
         if (jsonRows.length === 0) {
-          reject(new Error('Excel dosyası boş.'));
+          reject(new Error('The Excel file is empty.'));
           return;
         }
 
@@ -128,10 +128,10 @@ export function importFromExcel(file: File): Promise<Lead[]> {
             adres: lead.adres ?? '',
             ilce: lead.ilce ?? '',
             sehir: lead.sehir ?? '',
-            telefon: lead.telefon ?? 'Bilinmiyor',
-            website: lead.website ?? 'Bilinmiyor',
-            buyukluk: lead.buyukluk ?? 'Küçük',
-            dijital_hazirlik: lead.dijital_hazirlik ?? 'Orta',
+            telefon: lead.telefon ?? 'Unknown',
+              website: lead.website ?? 'Unknown',
+              buyukluk: lead.buyukluk ?? 'Small',
+              dijital_hazirlik: lead.dijital_hazirlik ?? 'Medium',
             notlar: lead.notlar ?? '',
             donusum_skoru: Number(lead.donusum_skoru) || 5,
             heycalli_puan: lead.heycalli_puan,
@@ -143,10 +143,10 @@ export function importFromExcel(file: File): Promise<Lead[]> {
 
         resolve(leads);
       } catch (err: any) {
-        reject(new Error(`Excel ayrıştırma hatası: ${err?.message ?? 'Bilinmeyen'}`));
+        reject(new Error(`Excel parsing error: ${err?.message ?? 'Unknown'}`));
       }
     };
-    reader.onerror = () => reject(new Error('Dosya okunamadı.'));
+    reader.onerror = () => reject(new Error('The file could not be read.'));
     reader.readAsArrayBuffer(file);
   });
 }

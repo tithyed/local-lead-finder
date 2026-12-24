@@ -38,14 +38,14 @@ function resolveCategories(q: SearchQuery): OsmCategory[] {
     const matches = matchOsmCategories(q.categoryText)
     if (matches.length === 0) {
       throw new Error(
-        `"${q.categoryText.trim()}" için eşleşen bir işletme türü bulunamadı. Listeden bir kategori seçin veya daha genel bir kelime deneyin (örn. "kuaför", "kafe", "oto tamir").`
+        `No matching business category was found for "${q.categoryText.trim()}". Choose a category from the list or try a broader term (e.g. "hairdresser", "cafe", "auto repair").`
       )
     }
     // En alakalı 3 kategori — daha fazlası sorguyu ağırlaştırıyor.
     return matches.slice(0, 3)
   }
 
-  throw new Error('Kategori seçin veya bir işletme türü yazın.')
+  throw new Error('Choose a category or enter a business type.')
 }
 
 /**
@@ -129,29 +129,29 @@ async function askEndpoint(
       body: `data=${encodeURIComponent(body)}`,
       signal: controller.signal,
     })
-    if (res.status === 429) return { retryable: 'kota sınırı (429)' }
-    if (res.status === 504 || res.status >= 500) return { retryable: `sunucu hatası (${res.status})` }
-    if (!res.ok) throw new Error(`Overpass sorgusu başarısız (${res.status})`)
+    if (res.status === 429) return { retryable: 'rate limit (429)' }
+    if (res.status === 504 || res.status >= 500) return { retryable: `server error (${res.status})` }
+    if (!res.ok) throw new Error(`Overpass query failed (${res.status})`)
 
     // Sunucu aşırı yüklendiğinde HTTP 200 + XHTML hata sayfası dönüyor (ölçüldü:
     // "runtime error: ... Dispatcher_Client::request_read_and_idx::timeout").
     // Gövde JSON.parse'a verilirse kullanıcıya "Unexpected token '<'" sızıyordu.
     const text = await res.text()
     if (!text.trimStart().startsWith('{')) {
-      return { retryable: 'sunucu meşgul (JSON yerine hata sayfası döndü)' }
+      return { retryable: 'server busy (returned an error page instead of JSON)' }
     }
     const data = JSON.parse(text) as OverpassResponse
     // Overpass hataları 200 ile de dönebiliyor; sorgu timeout'u remark alanına yazılır.
     if (data.remark && /timed out|out of memory/i.test(data.remark)) {
-      return { retryable: `sorgu zaman aşımı (${data.remark})` }
+      return { retryable: `query timeout (${data.remark})` }
     }
     return { data }
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') {
-      return { retryable: `${REQUEST_TIMEOUT_MS / 1000} sn içinde yanıt yok` }
+      return { retryable: `no response within ${REQUEST_TIMEOUT_MS / 1000} seconds` }
     }
     // Ağ hatası (DNS/TLS/bağlantı) da geçici olabilir — yedek endpoint denenmeli.
-    return { retryable: e instanceof Error ? e.message : 'bağlantı hatası' }
+    return { retryable: e instanceof Error ? e.message : 'connection error' }
   } finally {
     clearTimeout(timer)
   }
@@ -189,7 +189,7 @@ export function createOverpassAdapter(config?: { url?: string; rateLimitPerSec?:
         // Aynı hatayı tekrar tekrar listeleme — mesaj okunabilir kalsın.
         const unique = Array.from(new Set(failures))
         throw new Error(
-          `Harita servisine ulaşılamadı (${unique.join('; ')}). Birkaç dakika sonra tekrar deneyin; sorun sürerse yarıçapı küçültün.`
+          `Could not reach the map service (${unique.join('; ')}). Try again in a few minutes or reduce the radius if the issue persists.`
         )
       }
       // Birden fazla kategori eşleştiyse sabit etiket yanıltıcı olur; tag'lerden türetilsin.

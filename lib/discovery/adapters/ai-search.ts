@@ -7,17 +7,17 @@ import { findOsmCategory } from '../osm-categories'
 // LLM + web araması ile aday keşfi. Model veri "üretmez" — yalnız web aramasında
 // gördüğü gerçek işletmeleri raporlar; doğrulanamayan alanlar boş bırakılır.
 
-const SYSTEM = `Sen Türkiye pazarı için çalışan bir B2B saha araştırmacısısın.
-Görevin: verilen şehir/ilçe ve sektör için GERÇEK, faal işletmeleri web aramasıyla bulup listelemek.
+const SYSTEM = `You are a B2B field researcher working for the Turkey market.
+Your task is to find and list real, active businesses for the given city/district and sector using web search.
 
-Kesin kurallar:
-- ASLA işletme uydurma. Yalnızca web aramasında kaynağını gördüğün işletmeleri listele.
-- Telefon, adres ve web sitesini kaynakta gördüğün gibi yaz. Göremediğin alanı BOŞ bırak — tahmin etme.
-- Aynı işletmeyi tek kez listele (şube farklıysa adres ile ayır).
-- Zincir/franchise merkezleri yerine yerel, bağımsız işletmeleri tercih et.
-- Telefonları Türkiye formatında yaz: +90XXXXXXXXXX.
-- Web sitesi alanına sosyal medya profili yazma; yalnızca kendi alan adı olan siteleri yaz.
-- Kapanmış olduğunu gördüğün işletmeleri listeleme.`
+Strict rules:
+- NEVER fabricate a business. List only businesses whose sources you found during web research.
+- Write the phone number, address, and website exactly as shown in the source. Leave fields you cannot verify blank; do not guess.
+- List the same business once (separate branches by address).
+- Prefer local, independent businesses over chain or franchise headquarters.
+- Write phone numbers in Turkey format: +90XXXXXXXXXX.
+- Do not enter a social media profile in the website field; only enter a website with its own domain.
+- Do not list businesses you found to be closed.`
 
 interface AiLead {
   name: string
@@ -31,23 +31,23 @@ interface AiLead {
 
 const SUBMIT_TOOL = {
   name: 'submit_leads',
-  description: 'Web aramasında doğruladığın işletmeleri bu araçla döndür.',
+  description: 'Return the businesses you verified through web search using this tool.',
   schema: {
     type: 'object',
     properties: {
       leads: {
         type: 'array',
-        description: 'Doğrulanmış işletme listesi',
+        description: 'List of verified businesses',
         items: {
           type: 'object',
           properties: {
-            name: { type: 'string', description: 'İşletmenin ticari adı' },
-            category: { type: 'string', description: 'Sektör/kategori, örn. Kuaför' },
-            address: { type: 'string', description: 'Açık adres; bilinmiyorsa boş string' },
-            district: { type: 'string', description: 'İlçe; bilinmiyorsa boş string' },
-            phone: { type: 'string', description: '+90XXXXXXXXXX; bilinmiyorsa boş string' },
-            website: { type: 'string', description: 'https://... ; bilinmiyorsa boş string' },
-            note: { type: 'string', description: 'Tek cümlelik gözlem; yoksa boş string' },
+            name: { type: 'string', description: 'Business name' },
+            category: { type: 'string', description: 'Sector/category, e.g. Hair Salon' },
+            address: { type: 'string', description: 'Full address; use an empty string if unknown' },
+            district: { type: 'string', description: 'District; use an empty string if unknown' },
+            phone: { type: 'string', description: '+90XXXXXXXXXX; use an empty string if unknown' },
+            website: { type: 'string', description: 'https://...; use an empty string if unknown' },
+            note: { type: 'string', description: 'One-sentence observation; use an empty string if none' },
           },
           required: ['name', 'category', 'address', 'district', 'phone', 'website', 'note'],
           additionalProperties: false,
@@ -64,7 +64,7 @@ function clean(value: unknown): string | undefined {
   const trimmed = value.trim()
   if (!trimmed || trimmed === '-') return undefined
   const lowered = trimmed.toLocaleLowerCase('tr-TR')
-  if (lowered === 'bilinmiyor' || lowered === 'yok' || lowered === 'n/a') return undefined
+  if (lowered === 'unknown' || lowered === 'bilinmiyor' || lowered === 'none' || lowered === 'yok' || lowered === 'n/a') return undefined
   return trimmed
 }
 
@@ -105,15 +105,15 @@ function sourceRecordId(name: string, city: string): string {
 
 function buildPrompt(q: SearchQuery): string {
   const category = q.categoryKey ? findOsmCategory(q.categoryKey)?.label : undefined
-  const sector = category ?? q.categoryText ?? 'yerel işletme'
-  const location = [q.district, q.city].filter(Boolean).join(', ') || 'Türkiye'
-  return `Konum: ${location}
-Sektör: ${sector}
-Hedef adet: ${q.limit}
+  const sector = category ?? q.categoryText ?? 'local business'
+  const location = [q.district, q.city].filter(Boolean).join(', ') || 'Turkey'
+  return `Location: ${location}
+Sector: ${sector}
+Target count: ${q.limit}
 
-Bu konumdaki ${sector} işletmelerini web aramasıyla araştır. En fazla ${q.limit} işletme döndür.
-Yerel rehberler, harita servisleri, sektör dizinleri ve işletmelerin kendi sitelerini kaynak al.
-Bulduğun her işletmeyi submit_leads aracıyla döndür.`
+Research ${sector} businesses in this location using web search. Return no more than ${q.limit} businesses.
+Use local directories, map services, industry directories, and the businesses' own websites as sources.
+Return every business you find using the submit_leads tool.`
 }
 
 export function createAiSearchAdapter(client: AiClient): SourceAdapter {
@@ -133,7 +133,7 @@ export function createAiSearchAdapter(client: AiClient): SourceAdapter {
       const rows = Array.isArray(result?.leads) ? result.leads : []
       if (rows.length === 0) {
         throw new AiError(
-          'AI araması bu kriterlerde işletme bulamadı. Şehir/ilçe yazımını kontrol edin veya sektörü genişletin.'
+          'AI search found no businesses matching these criteria. Check the city/district spelling or broaden the sector.'
         )
       }
 

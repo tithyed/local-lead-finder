@@ -56,11 +56,11 @@ export async function loadAiSource(
   const source = await prismaUnscoped.searchSource.findUnique({ where: { code: sourceCode } })
   if (!source) {
     throw new AiError(
-      `"${sourceCode}" veri kaynağı tanımlı değil. Süper admin › Veri Kaynakları ekranından ekleyin.`
+      `"${sourceCode}" data source is not configured. Add it under Super Admin › Data Sources.`
     )
   }
   if (!source.enabledGlobally) {
-    throw new AiError(`"${source.name}" kaynağı kapalı. Süper admin › Veri Kaynakları'ndan açın.`)
+    throw new AiError(`"${source.name}" source is disabled. Enable it under Super Admin › Data Sources.`)
   }
 
   const config = parseAiConfig(source.config)
@@ -71,13 +71,13 @@ export async function loadAiSource(
       apiKey = decryptSecret(source.credentialsEnc)
     } catch {
       throw new AiError(
-        `"${source.name}" için kayıtlı API anahtarı çözülemedi (SECRETS_MASTER_KEY değişmiş olabilir). Anahtarı Veri Kaynakları ekranından yeniden girin.`
+        `The saved API key for "${source.name}" could not be decrypted (SECRETS_MASTER_KEY may have changed). Re-enter the key under Data Sources.`
       )
     }
   }
   if (!apiKey) {
     throw new AiError(
-      `"${source.name}" için API anahtarı tanımlı değil. Süper admin › Veri Kaynakları ekranından anahtarı girin.`
+      `No API key is configured for "${source.name}". Enter the key under Super Admin › Data Sources.`
     )
   }
 
@@ -132,7 +132,7 @@ function anthropicClient(config: AiSourceConfig, apiKey: string): AiClient {
 
         if (response.stop_reason === 'refusal') {
           throw new AiError(
-            'Model bu isteği güvenlik nedeniyle reddetti. Arama kriterlerini sadeleştirip tekrar deneyin.'
+            'The model rejected this request for security reasons. Simplify the search criteria and try again.'
           )
         }
 
@@ -150,15 +150,15 @@ function anthropicClient(config: AiSourceConfig, apiKey: string): AiClient {
           nudged = true
           messages.push({
             role: 'user',
-            content: `Sonucu metin olarak yazma. "${opts.tool.name}" aracını çağırarak döndür.`,
+            content: `Do not return the result as text. Return it by calling the "${opts.tool.name}" tool.`,
           })
           continue
         }
 
-        throw new AiError('Model beklenen yapıda yanıt üretmedi. Lütfen tekrar deneyin.')
+        throw new AiError('The model did not return a response in the expected format. Please try again.')
       }
 
-      throw new AiError('Model çok fazla adımda sonuca ulaşamadı. Sonuç sayısını azaltıp deneyin.')
+      throw new AiError('The model could not reach a result within the step limit. Reduce the result count and try again.')
     },
   }
 }
@@ -189,11 +189,11 @@ function openRouterClient(config: AiSourceConfig, apiKey: string): AiClient {
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') {
         throw new AiError(
-          `OpenRouter ${OPENROUTER_TIMEOUT_MS / 1000} sn içinde yanıt vermedi. Sonuç sayısını azaltın veya daha hızlı bir model seçin.`
+          `OpenRouter did not respond within ${OPENROUTER_TIMEOUT_MS / 1000} seconds. Reduce the result count or choose a faster model.`
         )
       }
       throw new AiError(
-        `OpenRouter'a bağlanılamadı: ${e instanceof Error ? e.message : 'bilinmeyen hata'}`
+        `Could not connect to OpenRouter: ${e instanceof Error ? e.message : 'unknown error'}`
       )
     } finally {
       clearTimeout(timer)
@@ -203,17 +203,17 @@ function openRouterClient(config: AiSourceConfig, apiKey: string): AiClient {
       const detail = await res.text().catch(() => '')
       if (res.status === 401 || res.status === 403) {
         throw new AiError(
-          'OpenRouter anahtarı reddedildi. Veri Kaynakları ekranından anahtarı güncelleyin.'
+          'The OpenRouter key was rejected. Update the key under Data Sources.'
         )
       }
       if (res.status === 402) {
-        throw new AiError('OpenRouter bakiyesi yetersiz. Hesabınıza kredi yükleyin.')
+        throw new AiError('Your OpenRouter balance is insufficient. Add credits to your account.')
       }
       if (res.status === 429) {
-        throw new AiError('OpenRouter hız sınırına takıldı. Birkaç dakika sonra tekrar deneyin.')
+        throw new AiError('OpenRouter rate limit reached. Try again in a few minutes.')
       }
       throw new AiError(
-        `OpenRouter isteği başarısız (${res.status}). ${detail.slice(0, 200) || 'Model adını kontrol edin.'}`
+        `OpenRouter request failed (${res.status}). ${detail.slice(0, 200) || 'Check the model name.'}`
       )
     }
 
@@ -222,14 +222,14 @@ function openRouterClient(config: AiSourceConfig, apiKey: string): AiClient {
     const text = await res.text()
     if (!text.trim()) {
       throw new AiError(
-        'OpenRouter boş yanıt döndürdü (büyük olasılıkla model zaman aşımı). Sonuç sayısını azaltıp tekrar deneyin.'
+        'OpenRouter returned an empty response (likely a model timeout). Reduce the result count and try again.'
       )
     }
     try {
       return JSON.parse(text)
     } catch {
       throw new AiError(
-        `OpenRouter beklenmeyen bir yanıt döndürdü: ${text.slice(0, 120).replace(/\s+/g, ' ')}`
+        `OpenRouter returned an unexpected response: ${text.slice(0, 120).replace(/\s+/g, ' ')}`
       )
     }
   }
@@ -257,13 +257,13 @@ function openRouterClient(config: AiSourceConfig, apiKey: string): AiClient {
         const prose = research?.choices?.[0]?.message?.content
         if (!prose || !String(prose).trim()) {
           throw new AiError(
-            'Web araması sonuç döndürmedi. Şehir/ilçe yazımını kontrol edin veya birkaç dakika sonra tekrar deneyin.'
+            'Web search returned no results. Check the city/district spelling or try again in a few minutes.'
           )
         }
         messages.push({ role: 'assistant', content: String(prose) })
         messages.push({
           role: 'user',
-          content: `Yukarıdaki araştırma sonucunu "${opts.tool.name}" aracıyla yapılandır. Yeni işletme ekleme, uydurma; sadece yukarıda geçenleri kullan. Eksik alanları boş string bırak.`,
+          content: `Structure the research above using the "${opts.tool.name}" tool. Do not add or fabricate businesses; use only the information above. Leave missing fields as empty strings.`,
         })
       }
 
@@ -291,11 +291,11 @@ function openRouterClient(config: AiSourceConfig, apiKey: string): AiClient {
       if (!args) {
         if (choice?.finish_reason === 'length') {
           throw new AiError(
-            'Yanıt token sınırına takıldı. Sonuç sayısını azaltıp tekrar deneyin.'
+            'The response exceeded the token limit. Reduce the result count and try again.'
           )
         }
         throw new AiError(
-          'Model beklenen yapıda yanıt üretmedi. Seçili modelin araç çağırmayı (tool calling) desteklediğinden emin olun.'
+          'The model did not return a response in the expected format. Make sure the selected model supports tool calling.'
         )
       }
       try {
@@ -304,8 +304,8 @@ function openRouterClient(config: AiSourceConfig, apiKey: string): AiClient {
         // Kesilmiş araç argümanı = token sınırı; ham JSON hatası göstermek yerine ne yapacağını söyle.
         throw new AiError(
           choice?.finish_reason === 'length'
-            ? 'Yanıt token sınırına takıldığı için yarıda kesildi. Sonuç sayısını azaltıp tekrar deneyin.'
-            : 'Model geçersiz JSON döndürdü. Lütfen tekrar deneyin.'
+            ? 'The response was truncated due to the token limit. Reduce the result count and try again.'
+            : 'The model returned invalid JSON. Please try again.'
         )
       }
     },

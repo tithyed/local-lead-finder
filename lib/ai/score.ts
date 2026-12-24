@@ -20,13 +20,13 @@ export interface AiScore {
 
 const BATCH_SIZE = 25
 
-const SYSTEM = `Sen bir B2B satış skorlama uzmanısın. Sana gerçek işletme verisi veriliyor.
-Görevin SADECE her işletme için dönüşüm skoru ve kısa notlar üretmek.
-ASLA isim/telefon/adres değiştirme veya yeni işletme uydurma. Her işletme için tam bir kayıt döndür.`
+const SYSTEM = `You are a B2B sales scoring specialist. You receive real business data.
+Your task is ONLY to produce a conversion score and short notes for each business.
+NEVER change names, phone numbers, or addresses, or fabricate new businesses. Return one complete record for each business.`
 
 const SUBMIT_TOOL = {
   name: 'submit_scores',
-  description: 'Her işletme için dönüşüm skoru ve kısa notları döndür.',
+  description: 'Return conversion scores and short notes for every business.',
   schema: {
     type: 'object',
     properties: {
@@ -35,13 +35,13 @@ const SUBMIT_TOOL = {
         items: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'Sana verilen id, aynen' },
+            id: { type: 'string', description: 'Use the exact id provided to you' },
             aiScore: {
               type: 'integer',
-              description: '1-10 arası dönüşüm olasılığı (10 = en sıcak aday)',
+              description: 'Conversion likelihood from 1-10 (10 = hottest lead)',
             },
-            aiNote: { type: 'string', description: 'Tek kısa cümle, en fazla 15 kelime' },
-            aiReason: { type: 'string', description: 'Skorun gerekçesi, en fazla 12 kelime' },
+            aiNote: { type: 'string', description: 'One short sentence, no more than 15 words' },
+            aiReason: { type: 'string', description: 'Reason for the score, no more than 12 words' },
           },
           required: ['id', 'aiScore', 'aiNote', 'aiReason'],
           additionalProperties: false,
@@ -54,11 +54,11 @@ const SUBMIT_TOOL = {
 }
 
 const HEALTH_LABELS: Record<string, string> = {
-  no_website: 'Web sitesi yok',
-  red: 'Sitesi açılmıyor / bozuk',
-  yellow: 'Sitesi sorunlu (yavaş, sertifika/mobil problemi)',
-  green: 'Sitesi çalışıyor',
-  unknown: 'Site durumu bilinmiyor',
+  no_website: 'No website',
+  red: 'Website is inaccessible or broken',
+  yellow: 'Website is problematic (slow, certificate, or mobile issue)',
+  green: 'Website is working',
+  unknown: 'Website status unknown',
 }
 
 function buildPrompt(product: string, items: ScorableItem[]): string {
@@ -71,19 +71,19 @@ function buildPrompt(product: string, items: ScorableItem[]): string {
     site_durumu: HEALTH_LABELS[i.websiteHealth] ?? i.websiteHealth,
   }))
 
-  return `Satılacak ürün/hizmet: ${product}
+  return `Product/service being sold: ${product}
 
-Aşağıdaki ${items.length} işletmenin her biri için skor üret.
+Produce a score for each of the following ${items.length} businesses.
 
-SKORLAMA İLKELERİ:
-- "Web sitesi yok" → yüksek skor (8-10): dijital ihtiyaç en yüksek.
-- "Sitesi açılmıyor / bozuk" → yüksek skor (7-9): acil ihtiyaç var.
-- "Sitesi sorunlu" → orta-yüksek skor (5-7): iyileştirme satılabilir.
-- "Sitesi çalışıyor" → düşük skor (2-4): ihtiyaç zayıf.
-- Adres/telefon gibi iletişim bilgisi eksikse skoru 1 puan düşür (ulaşmak zor).
-- aiNote işletmenin mevcut durumunu, aiReason skorun nedenini anlatsın.
+SCORING PRINCIPLES:
+- "No website" → high score (8-10): highest digital need.
+- "Website is inaccessible or broken" → high score (7-9): urgent need.
+- "Website is problematic" → medium-high score (5-7): improvement is saleable.
+- "Website is working" → low score (2-4): weak need.
+- If contact information such as address or phone is missing, reduce the score by 1 point (harder to reach).
+- aiNote should describe the business's current situation; aiReason should explain the score.
 
-Her id için TAM OLARAK bir kayıt döndür, hiçbirini atlama.
+Return EXACTLY one record for every id; do not omit any.
 
 İşletme verisi:
 ${JSON.stringify(payload)}`

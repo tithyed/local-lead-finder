@@ -59,7 +59,7 @@ export async function generateSiteFiles(opts: {
 export async function deleteSiteFiles(slug: string): Promise<void> {
   // Slug'ı doğrula — path traversal engeli
   if (!/^[a-z0-9-]+$/.test(slug)) {
-    throw new Error(`Geçersiz slug: ${slug}`)
+    throw new Error(`Invalid slug: ${slug}`)
   }
   const outputRoot = process.env.SITES_OUTPUT_DIR ?? './data/websites'
   const dir = path.join(outputRoot, slug)

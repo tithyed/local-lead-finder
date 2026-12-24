@@ -49,7 +49,7 @@ export async function GET(_req: Request, { params }: { params: { batchId: string
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="turkiye-taramasi-${date}.xlsx"`,
+        'Content-Disposition': `attachment; filename="nationwide-scan-${date}.xlsx"`,
         'Cache-Control': 'no-store',
       },
     })

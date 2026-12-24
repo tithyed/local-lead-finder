@@ -52,7 +52,7 @@ export interface HealthResult {
 export function normalizeWebsiteUrl(raw: string | null | undefined): string | null {
   if (!raw) return null
   const trimmed = raw.trim()
-  if (!trimmed || trimmed === 'Bilinmiyor') return null
+  if (!trimmed || trimmed === 'Bilinmiyor' || trimmed === 'Unknown') return null
   try {
     const u = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`)
     if (!u.hostname.includes('.')) return null
@@ -65,7 +65,7 @@ export function normalizeWebsiteUrl(raw: string | null | undefined): string | nu
 export async function checkWebsiteHealth(rawUrl: string | null | undefined): Promise<HealthResult> {
   const url = normalizeWebsiteUrl(rawUrl)
   if (!url) {
-    return { status: 'no_website', detail: { reason: 'Web sitesi yok' } }
+    return { status: 'no_website', detail: { reason: 'No website' } }
   }
 
   const controller = new AbortController()
@@ -85,7 +85,7 @@ export async function checkWebsiteHealth(rawUrl: string | null | undefined): Pro
     if (!res.ok) {
       return {
         status: 'red',
-        detail: { httpStatus: res.status, reason: `Site hata döndürdü (${res.status})` },
+        detail: { httpStatus: res.status, reason: `Website returned an error (${res.status})` },
       }
     }
 
@@ -115,7 +115,7 @@ export async function checkWebsiteHealth(rawUrl: string | null | undefined): Pro
         status: 'yellow',
         detail: {
           httpStatus: res.status,
-          reason: 'Park edilmiş / askıda görünen site',
+          reason: 'Parked or suspended website',
           parkedHint: parkedHit,
           bodyBytes: total,
         },
@@ -124,28 +124,28 @@ export async function checkWebsiteHealth(rawUrl: string | null | undefined): Pro
     if (total < MIN_MEANINGFUL_BYTES) {
       return {
         status: 'yellow',
-        detail: { httpStatus: res.status, reason: 'Neredeyse boş sayfa', bodyBytes: total },
+        detail: { httpStatus: res.status, reason: 'Nearly empty page', bodyBytes: total },
       }
     }
     return {
       status: 'green',
-      detail: { httpStatus: res.status, reason: 'Site çalışıyor', bodyBytes: total },
+      detail: { httpStatus: res.status, reason: 'Website is working', bodyBytes: total },
     }
   } catch (err: any) {
     clearTimeout(timer)
     if (err?.name === 'AbortError') {
-      return { status: 'red', detail: { reason: 'Zaman aşımı — site cevap vermedi' } }
+      return { status: 'red', detail: { reason: 'Timeout — website did not respond' } }
     }
     const code: string | undefined = err?.cause?.code ?? err?.code
     if (code && CERT_ERROR_CODES.has(code)) {
       return {
         status: 'yellow',
-        detail: { reason: 'SSL sertifika hatası', errorCode: code },
+        detail: { reason: 'SSL certificate error', errorCode: code },
       }
     }
     return {
       status: 'red',
-      detail: { reason: 'Siteye erişilemedi', errorCode: code },
+      detail: { reason: 'Website could not be reached', errorCode: code },
     }
   }
 }
@@ -165,7 +165,7 @@ export async function checkWebsiteHealthBatch<T extends { website?: string | nul
       try {
         results.set(item, await checkWebsiteHealth(item.website))
       } catch {
-        results.set(item, { status: 'red', detail: { reason: 'Kontrol hatası' } })
+        results.set(item, { status: 'red', detail: { reason: 'Check failed' } })
       }
     }
   }

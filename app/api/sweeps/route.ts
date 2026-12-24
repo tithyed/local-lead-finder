@@ -35,8 +35,8 @@ export async function POST(req: NextRequest) {
     let coords = body.lat != null && body.lng != null ? { lat: body.lat, lng: body.lng } : null
     if (!coords) {
       const query = body.district
-        ? `${body.district}, ${body.city}, Türkiye`
-        : `${body.city}, Türkiye`
+        ? `${body.district}, ${body.city}, Turkey`
+        : `${body.city}, Turkey`
       coords = await geocode(query)
       if (!coords) {
         return NextResponse.json({ error: `Location not found: ${query}` }, { status: 400 })

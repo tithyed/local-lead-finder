@@ -71,7 +71,7 @@ describe('overpass adapter', () => {
     const adapter = createOverpassAdapter()
     const err = await adapter.search(baseQuery).catch((e: Error) => e)
     expect(err).toBeInstanceOf(Error)
-    expect((err as Error).message).toMatch(/Harita servisine ulaşılamadı/)
+    expect((err as Error).message).toMatch(/Could not reach the map service/)
     expect((err as Error).message).not.toMatch(/Unexpected token/)
   }, 15_000)
 

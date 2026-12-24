@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     const batchId = crypto.randomUUID()
     const label =
-      body.categoryKey ?? body.categoryText ?? 'tarama'
+      body.categoryKey ?? body.categoryText ?? 'scan'
 
     // Tüm il taramaları tek transaction'da — biri başarısızsa hiçbiri oluşmaz.
     const searches = await prismaUnscoped.$transaction(async (tx) => {

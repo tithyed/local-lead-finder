@@ -7,8 +7,8 @@ export interface Lead {
   sehir: string;
   telefon: string;
   website: string;
-  buyukluk: 'Solo' | 'Küçük' | 'Orta' | string;
-  dijital_hazirlik: 'Düşük' | 'Orta' | 'Yüksek' | string;
+  buyukluk: 'Solo' | 'Small' | 'Medium' | string;
+  dijital_hazirlik: 'Low' | 'Medium' | 'High' | string;
   notlar: string;
   donusum_skoru: number;
   donusum_skoru_aciklamasi?: string;

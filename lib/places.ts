@@ -55,8 +55,8 @@ function mapPlace(p: any): PlaceResult {
     id: p?.id ?? '',
     isletme_adi: p?.displayName?.text ?? '',
     adres: p?.shortFormattedAddress ?? p?.formattedAddress ?? '',
-    telefon: p?.nationalPhoneNumber ?? p?.internationalPhoneNumber ?? 'Bilinmiyor',
-    website: p?.websiteUri ?? 'Bilinmiyor',
+    telefon: p?.nationalPhoneNumber ?? p?.internationalPhoneNumber ?? 'Unknown',
+    website: p?.websiteUri ?? 'Unknown',
     google_maps_uri: p?.googleMapsUri ?? '',
     rating: typeof p?.rating === 'number' ? p.rating : null,
     yorum_sayisi: typeof p?.userRatingCount === 'number' ? p.userRatingCount : null,
@@ -68,8 +68,8 @@ function mapPlace(p: any): PlaceResult {
 
 export async function searchPlaces(opts: PlacesSearchOptions): Promise<PlaceResult[]> {
   const { apiKey, query, maxResults = 20, languageCode = 'tr', regionCode = 'TR' } = opts;
-  if (!apiKey) throw new Error('Google Places API anahtarı yok.');
-  if (!query?.trim()) throw new Error('Boş arama sorgusu.');
+  if (!apiKey) throw new Error('Google Places API key is missing.');
+  if (!query?.trim()) throw new Error('The search query is empty.');
 
   const results: PlaceResult[] = [];
   let pageToken: string | undefined;
@@ -99,7 +99,7 @@ export async function searchPlaces(opts: PlacesSearchOptions): Promise<PlaceResu
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`Google Places API hatası (${res.status}): ${errText.slice(0, 300)}`);
+      throw new Error(`Google Places API error (${res.status}): ${errText.slice(0, 300)}`);
     }
 
     const data: PlacesApiResponse = await res.json();
@@ -135,19 +135,19 @@ export function buildPlacesQuery(params: {
  * - Düşük: no website AND <10 reviews
  * - Orta: everything else
  */
-export function estimateDigitalReadiness(p: PlaceResult): 'Düşük' | 'Orta' | 'Yüksek' {
-  const hasSite = p.website && p.website !== 'Bilinmiyor';
+export function estimateDigitalReadiness(p: PlaceResult): 'Low' | 'Medium' | 'High' {
+  const hasSite = p.website && p.website !== 'Unknown';
   const reviews = p.yorum_sayisi ?? 0;
-  if (hasSite && reviews >= 50) return 'Yüksek';
-  if (!hasSite && reviews < 10) return 'Düşük';
-  return 'Orta';
+  if (hasSite && reviews >= 50) return 'High';
+  if (!hasSite && reviews < 10) return 'Low';
+  return 'Medium';
 }
 
-export function estimateBusinessSize(p: PlaceResult): 'Solo' | 'Küçük' | 'Orta' {
+export function estimateBusinessSize(p: PlaceResult): 'Solo' | 'Small' | 'Medium' {
   const reviews = p.yorum_sayisi ?? 0;
   if (reviews < 20) return 'Solo';
-  if (reviews < 200) return 'Küçük';
-  return 'Orta';
+  if (reviews < 200) return 'Small';
+  return 'Medium';
 }
 
 export function extractIlce(p: PlaceResult, fallback: string): string {
