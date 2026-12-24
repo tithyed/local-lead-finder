@@ -11,12 +11,12 @@ export type ImportChangeType =
   | 'error'
 
 export const CHANGE_LABELS: Record<ImportChangeType, string> = {
-  stage_change: 'Aşama değişti',
-  note_added: 'Not eklendi',
-  contact_updated: 'İletişim güncellendi',
-  new_lead: 'Yeni aday',
-  unchanged: 'Değişiklik yok',
-  error: 'Hata',
+  stage_change: 'Stage changed',
+  note_added: 'Note added',
+  contact_updated: 'Contact updated',
+  new_lead: 'New lead',
+  unchanged: 'No change',
+  error: 'Error',
 }
 
 export interface FieldChange {
@@ -63,8 +63,8 @@ function norm(value: string | null | undefined): string {
 }
 
 const CONTACT_FIELDS = [
-  { key: 'phone', label: 'Telefon' },
-  { key: 'email', label: 'E-posta' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'email', label: 'Email' },
   { key: 'website', label: 'Website' },
 ] as const
 
@@ -74,7 +74,7 @@ export function diffRows(rows: ParsedRow[], leads: Map<string, Lead>): ImportRow
     const base: ImportRow = {
       rowNumber: row.rowNumber,
       leadId: row.id,
-      name: norm(row.name) || '(isimsiz)',
+      name: norm(row.name) || '(unnamed)',
       type: 'unchanged',
       types: [],
       changes: [],
@@ -101,14 +101,14 @@ export function diffRows(rows: ParsedRow[], leads: Map<string, Lead>): ImportRow
           ...base,
           type: 'error',
           types: ['error'],
-          message: 'Lead ID ve İşletme Adı boş — satır eşleştirilemedi.',
+          message: 'Lead ID and Business Name are blank — the row could not be matched.',
         }
       }
       return {
         ...base,
         type: 'new_lead',
         types: ['new_lead'],
-        changes: [{ field: 'name', label: 'İşletme Adı', from: null, to: base.name }],
+        changes: [{ field: 'name', label: 'Business Name', from: null, to: base.name }],
       }
     }
 
@@ -118,7 +118,7 @@ export function diffRows(rows: ParsedRow[], leads: Map<string, Lead>): ImportRow
         ...base,
         type: 'error',
         types: ['error'],
-        message: `Lead ID bulunamadı: ${row.id}. Satırı silin veya Lead ID'yi boşaltıp yeni aday olarak ekleyin.`,
+        message: `Lead ID not found: ${row.id}. Delete the row or clear the Lead ID to add it as a new lead.`,
       }
     }
 
@@ -130,7 +130,7 @@ export function diffRows(rows: ParsedRow[], leads: Map<string, Lead>): ImportRow
       types.push('stage_change')
       changes.push({
         field: 'stage',
-        label: 'Aşama',
+        label: 'Stage',
         from: stageLabel(lead.stage),
         to: stageLabel(row.stage),
       })
@@ -138,7 +138,7 @@ export function diffRows(rows: ParsedRow[], leads: Map<string, Lead>): ImportRow
 
     if (base.feedback) {
       types.push('note_added')
-      changes.push({ field: 'feedback', label: 'Geri Dönüş Notu', from: null, to: base.feedback })
+      changes.push({ field: 'feedback', label: 'Follow-Up Note', from: null, to: base.feedback })
     }
 
     for (const field of CONTACT_FIELDS) {
@@ -162,7 +162,7 @@ export function diffRows(rows: ParsedRow[], leads: Map<string, Lead>): ImportRow
         if (!types.includes('contact_updated')) types.push('contact_updated')
         changes.push({
           field: 'lastContactAt',
-          label: 'Son Temas',
+          label: 'Last Contact',
           from: current ? current.toLocaleDateString('tr-TR') : null,
           to: next.toLocaleDateString('tr-TR'),
         })

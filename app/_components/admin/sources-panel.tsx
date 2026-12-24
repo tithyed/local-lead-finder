@@ -119,7 +119,7 @@ function SourceCard({ source }: { source: AdminSource }) {
         {source.isAi && (
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label>Sağlayıcı</Label>
+              <Label>Provider</Label>
               <Select
                 value={provider}
                 onValueChange={(v) => {
@@ -154,7 +154,7 @@ function SourceCard({ source }: { source: AdminSource }) {
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder={
                   source.hasCredentials
-                    ? 'Değiştirmek için yeni anahtarı yazın'
+                    ? 'Enter a new key to replace the existing key'
                     : 'sk-ant-… veya sk-or-…'
                 }
                 autoComplete="off"
@@ -163,7 +163,7 @@ function SourceCard({ source }: { source: AdminSource }) {
                 type="button"
                 onClick={() => setShowKey((v) => !v)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
-                aria-label={showKey ? 'Gizle' : 'Göster'}
+                aria-label={showKey ? 'Hide' : 'Show'}
               >
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -187,7 +187,7 @@ function SourceCard({ source }: { source: AdminSource }) {
               className="gap-1"
             >
               <PlugZap className="h-4 w-4" />
-              Bağlantıyı Test Et
+              Test Connection
             </Button>
           )}
         </div>

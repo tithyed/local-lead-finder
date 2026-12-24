@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ note }, { status: 201 })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Not boş olamaz.' }, { status: 400 })
+      return NextResponse.json({ error: 'Note cannot be empty.' }, { status: 400 })
     }
     return apiError(e)
   }

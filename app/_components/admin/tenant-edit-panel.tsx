@@ -140,8 +140,8 @@ export function TenantEditPanel({ tenant }: { tenant: TenantData }) {
                   {TR.common.delete}: {tenant.name}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Çalışma alanının tüm verileri (adaylar, aramalar, siteler, kullanıcılar)
-                  kalıcı olarak silinecek. Bu işlem geri alınamaz.
+                  All workspace data (leads, searches, sites, and users) will be permanently deleted.
+                  This action cannot be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

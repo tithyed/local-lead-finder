@@ -51,7 +51,7 @@ export function ActionsList({ actions }: { actions: ActionRow[] }) {
           <TableRow>
             <TableHead>{TR.common.date}</TableHead>
             <TableHead>{TR.nav.leads}</TableHead>
-            <TableHead>İşlem</TableHead>
+            <TableHead>Action</TableHead>
             <TableHead>{TR.admin.statusLabel}</TableHead>
             <TableHead className="text-right">{TR.common.details}</TableHead>
           </TableRow>

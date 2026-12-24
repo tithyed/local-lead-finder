@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ lead: updated })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Geçersiz alanlar.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid fields.' }, { status: 400 })
     }
     return apiError(e)
   }

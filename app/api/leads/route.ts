@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ lead }, { status: 201 })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Form alanlarını kontrol edin.' }, { status: 400 })
+      return NextResponse.json({ error: 'Check the form fields.' }, { status: 400 })
     }
     return apiError(e)
   }

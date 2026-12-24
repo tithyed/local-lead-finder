@@ -18,11 +18,11 @@ export async function POST(req: NextRequest) {
     const form = await req.formData().catch(() => null)
     const file = form?.get('file')
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'Dosya bulunamadı. Bir .xlsx dosyası seçin.' }, { status: 400 })
+      return NextResponse.json({ error: 'File not found. Select an .xlsx file.' }, { status: 400 })
     }
     if (file.size > MAX_BYTES) {
       return NextResponse.json(
-        { error: 'Dosya 10 MB sınırını aşıyor. Listeyi filtreleyip daha küçük bir dosya yükleyin.' },
+        { error: 'The file exceeds the 10 MB limit. Filter the list and upload a smaller file.' },
         { status: 400 }
       )
     }

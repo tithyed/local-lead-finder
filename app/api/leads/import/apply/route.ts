@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       for (const row of updates) {
         const lead = ownedById.get(row.leadId!)
         if (!lead) {
-          errors.push({ rowNumber: row.rowNumber, message: `Aday bulunamadı: ${row.leadId}` })
+          errors.push({ rowNumber: row.rowNumber, message: `Lead not found: ${row.leadId}` })
           continue
         }
 
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ stageChanged, contactsUpdated, notesAdded, created, errors })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Geçersiz içe aktarma verisi.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid import data.' }, { status: 400 })
     }
     return apiError(e)
   }

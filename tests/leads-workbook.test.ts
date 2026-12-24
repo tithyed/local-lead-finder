@@ -52,7 +52,7 @@ async function editWorkbook(
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(buffer as unknown as ArrayBuffer)
-  const ws = wb.getWorksheet('Adaylar')!
+  const ws = wb.getWorksheet('Leads')!
   const col = (key: string) => LEAD_COLUMNS.findIndex((c) => c.key === key) + 1
   edit(ws, col)
   return Buffer.from(await wb.xlsx.writeBuffer())
@@ -73,13 +73,13 @@ describe('leads workbook round-trip', () => {
   it('aşama, not, iletişim ve yeni satır düzenlemelerini doğru tipte ayırt eder', async () => {
     const edited = await editWorkbook(await buildLeadsWorkbook(LEADS), (ws, col) => {
       // 2. satır = lead_a: aşama ilerletildi + geri dönüş notu
-      ws.getRow(2).getCell(col('stage')).value = 'İletişime Geçildi'
-      ws.getRow(2).getCell(col('feedback')).value = 'Aradım, fiyat istedi.'
+      ws.getRow(2).getCell(col('stage')).value = 'Contacted'
+      ws.getRow(2).getCell(col('feedback')).value = 'Called, requested pricing.'
       // 3. satır = lead_b: telefon düzeltmesi
       ws.getRow(3).getCell(col('phone')).value = '+905559998877'
       // 4. satır = Lead ID'siz yeni aday
-      ws.getRow(4).getCell(col('name')).value = 'Yeni İşletme'
-      ws.getRow(4).getCell(col('city')).value = 'İzmir'
+      ws.getRow(4).getCell(col('name')).value = 'New Business'
+      ws.getRow(4).getCell(col('city')).value = 'Izmir'
     })
 
     const parsed = await parseLeadsWorkbook(edited)
@@ -108,25 +108,25 @@ describe('leads workbook round-trip', () => {
     expect(summary.errors).toBe(0)
 
     const newRow = diff.find((r) => r.type === 'new_lead')
-    expect(newRow?.name).toBe('Yeni İşletme')
-    expect(newRow?.city).toBe('İzmir')
+    expect(newRow?.name).toBe('New Business')
+    expect(newRow?.city).toBe('Izmir')
   })
 
   it('tanınmayan aşama etiketini hata olarak işaretler, yazma önerisi üretmez', async () => {
     const edited = await editWorkbook(await buildLeadsWorkbook(LEADS), (ws, col) => {
-      ws.getRow(2).getCell(col('stage')).value = 'Bilinmeyen Aşama'
+      ws.getRow(2).getCell(col('stage')).value = 'Unknown Stage'
     })
 
     const diff = diffRows(await parseLeadsWorkbook(edited), new Map() as never)
     expect(diff[0].type).toBe('error')
-    expect(diff[0].message).toContain('Bilinmeyen Aşama')
+    expect(diff[0].message).toContain('Unknown Stage')
   })
 
   it('aşama hücresinde açılır liste, kimlik hücrelerinde kilit ve özet sayfası üretir', async () => {
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load((await buildLeadsWorkbook(LEADS)) as unknown as ArrayBuffer)
 
-    const ws = wb.getWorksheet('Adaylar')!
+    const ws = wb.getWorksheet('Leads')!
     const col = (key: string) => LEAD_COLUMNS.findIndex((c) => c.key === key) + 1
 
     expect(ws.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 })
@@ -141,8 +141,8 @@ describe('leads workbook round-trip', () => {
     expect(ws.getRow(2).getCell(col('id')).protection?.locked).not.toBe(false)
     expect(ws.getRow(2).getCell(col('name')).protection?.locked).not.toBe(false)
 
-    expect(wb.getWorksheet('Özet')).toBeTruthy()
-    expect(wb.getWorksheet('Liste')?.state).toBe('veryHidden')
+    expect(wb.getWorksheet('Summary')).toBeTruthy()
+    expect(wb.getWorksheet('List')?.state).toBe('veryHidden')
   })
 
   it('arama sonucu dışa aktarımında aşama/geri dönüş kolonları çıkmaz', async () => {
@@ -150,15 +150,15 @@ describe('leads workbook round-trip', () => {
     await wb.xlsx.load(
       (await buildLeadsWorkbook(LEADS, { includeStage: false })) as unknown as ArrayBuffer
     )
-    const headers = (wb.getWorksheet('Adaylar')!.getRow(1).values as string[]).filter(Boolean)
-    expect(headers).not.toContain('Aşama')
-    expect(headers).not.toContain('Geri Dönüş Notu')
-    expect(headers).toContain('İşletme Adı')
+    const headers = (wb.getWorksheet('Leads')!.getRow(1).values as string[]).filter(Boolean)
+    expect(headers).not.toContain('Stage')
+    expect(headers).not.toContain('Follow-Up Note')
+    expect(headers).toContain('Business Name')
   })
 
   it('bozuk dosyada kullanıcıya ne yapacağını söyleyen hata verir', async () => {
     await expect(parseLeadsWorkbook(Buffer.from('bu bir xlsx degil'))).rejects.toThrow(
-      /Dosya okunamadı/
+      /The file could not be read/
     )
   })
 })

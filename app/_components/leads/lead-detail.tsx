@@ -67,8 +67,8 @@ export interface LeadDetailData {
 const SOURCE_LABELS: Record<string, string> = {
   overpass: 'OpenStreetMap',
   google_places: 'Google Places',
-  csv_import: 'CSV/Excel İçe Aktarma',
-  manual: 'Manuel Giriş',
+  csv_import: 'CSV/Excel Import',
+  manual: 'Manual Entry',
 }
 
 export function LeadDetail({ lead }: { lead: LeadDetailData }) {

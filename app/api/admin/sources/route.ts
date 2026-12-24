@@ -57,7 +57,7 @@ export async function PATCH(req: NextRequest) {
 
     const source = await prismaUnscoped.searchSource.findUnique({ where: { code: body.code } })
     if (!source) {
-      return NextResponse.json({ error: 'Veri kaynağı bulunamadı.' }, { status: 404 })
+      return NextResponse.json({ error: 'Data source not found.' }, { status: 404 })
     }
 
     const current = parseAiConfig(source.config)
@@ -95,7 +95,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Geçersiz form verisi.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid form data.' }, { status: 400 })
     }
     return apiError(e)
   }
@@ -107,14 +107,14 @@ async function testConnection(code: string): Promise<{ ok: boolean; message: str
     const { config, apiKey } = await loadAiSource(code)
     const client = createAiClient(config, apiKey)
     await client.run<{ ok: boolean }>({
-      system: 'Bağlantı testi. Sadece aracı çağır.',
+      system: 'Connection test. Only call the tool.',
       user: 'ping',
       tool: {
         name: 'report_ok',
-        description: 'Bağlantı testini onayla.',
+        description: 'Confirm the connection test.',
         schema: {
           type: 'object',
-          properties: { ok: { type: 'boolean', description: 'her zaman true' } },
+          properties: { ok: { type: 'boolean', description: 'always true' } },
           required: ['ok'],
           additionalProperties: false,
         },
@@ -123,10 +123,10 @@ async function testConnection(code: string): Promise<{ ok: boolean; message: str
       effort: 'low',
       maxTokens: 1024,
     })
-    return { ok: true, message: `Bağlantı başarılı (${client.provider} / ${client.model}).` }
+    return { ok: true, message: `Connection successful (${client.provider} / ${client.model}).` }
   } catch (e) {
     const message =
-      e instanceof AiError || e instanceof Error ? e.message : 'Bilinmeyen bağlantı hatası.'
+      e instanceof AiError || e instanceof Error ? e.message : 'Unknown connection error.'
     return { ok: false, message }
   }
 }

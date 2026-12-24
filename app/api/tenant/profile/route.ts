@@ -49,7 +49,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Geçersiz profil bilgisi.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid profile information.' }, { status: 400 })
     }
     return apiError(e)
   }

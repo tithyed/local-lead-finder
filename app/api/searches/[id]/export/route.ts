@@ -30,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     // Arama sonuçları henüz aday değil: aşama/geri dönüş kolonları anlamsız.
     const buffer = await buildLeadsWorkbook(
       results.map((r) => ({ ...r, email: null, stage: null, lastContactAt: null, dataSource: r.sourceCode })),
-      { includeStage: false, title: 'Arama Sonuçları', tenantName: tenant?.name }
+      { includeStage: false, title: 'Search Results', tenantName: tenant?.name }
     )
 
     const date = search.createdAt.toISOString().slice(0, 10)
@@ -38,7 +38,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       headers: {
         'Content-Type':
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="arama-sonuclari-${date}.xlsx"`,
+        'Content-Disposition': `attachment; filename="search-results-${date}.xlsx"`,
         'Cache-Control': 'no-store',
       },
     })

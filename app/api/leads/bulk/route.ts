@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ saved, skipped })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
     }
     return apiError(e)
   }

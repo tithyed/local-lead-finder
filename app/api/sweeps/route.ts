@@ -20,8 +20,8 @@ const schema = z
     radiusM: z.number().min(500).max(30000).default(10000),
     limit: z.number().int().min(50).max(500).default(200),
   })
-  .refine((d) => d.categoryKey || d.categoryText, { message: 'Kategori gerekli.' })
-  .refine((d) => (d.lat != null && d.lng != null) || d.city, { message: 'Konum gerekli.' })
+  .refine((d) => d.categoryKey || d.categoryText, { message: 'Category is required.' })
+  .refine((d) => (d.lat != null && d.lng != null) || d.city, { message: 'Location is required.' })
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
         : `${body.city}, Türkiye`
       coords = await geocode(query)
       if (!coords) {
-        return NextResponse.json({ error: `Konum bulunamadı: ${query}` }, { status: 400 })
+        return NextResponse.json({ error: `Location not found: ${query}` }, { status: 400 })
       }
     }
 
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json(
-        { error: e.errors[0]?.message ?? 'Geçersiz parametreler.' },
+        { error: e.errors[0]?.message ?? 'Invalid parameters.' },
         { status: 400 }
       )
     }

@@ -23,7 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
         _count: { select: { leads: true, searches: true, sites: true, actions: true } },
       },
     })
-    if (!tenant) return NextResponse.json({ error: 'Çalışma alanı bulunamadı.' }, { status: 404 })
+    if (!tenant) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 })
     return NextResponse.json({ tenant })
   } catch (e) {
     return apiError(e)
@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ tenant })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Geçersiz alanlar gönderildi.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid fields submitted.' }, { status: 400 })
     }
     return apiError(e)
   }
@@ -62,7 +62,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     const ctx = await getSessionContext()
     requireSuperAdmin(ctx)
     if (ctx.tenantId === params.id) {
-      return NextResponse.json({ error: 'Kendi hesabınızı silemezsiniz.' }, { status: 400 })
+      return NextResponse.json({ error: 'You cannot delete your own account.' }, { status: 400 })
     }
     await prismaUnscoped.$transaction([
       prismaUnscoped.generatedSite.deleteMany({ where: { tenantId: params.id } }),

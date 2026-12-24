@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     })
     if (existing) {
       return NextResponse.json(
-        { error: 'Bu e-posta ile kayıtlı bir kullanıcı zaten var.' },
+        { error: 'A user is already registered with this email.' },
         { status: 400 }
       )
     }
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json(
-        { error: 'Form alanlarını kontrol edin: ' + e.errors.map((x) => x.path.join('.')).join(', ') },
+        { error: 'Check the form fields: ' + e.errors.map((x) => x.path.join('.')).join(', ') },
         { status: 400 }
       )
     }

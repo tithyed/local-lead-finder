@@ -23,10 +23,10 @@ const schema = z
     product: z.string().max(120).optional(),
   })
   .refine((d) => d.categoryKey || d.categoryText, {
-    message: 'Kategori seçin veya serbest metin girin.',
+    message: 'Choose a category or enter free text.',
   })
   .refine((d) => (d.lat != null && d.lng != null) || d.city, {
-    message: 'Şehir veya harita konumu belirtin.',
+    message: 'Specify a city or map location.',
   })
 
 export async function POST(req: NextRequest) {
@@ -46,8 +46,8 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const msg =
       e instanceof z.ZodError
-        ? e.errors[0]?.message ?? 'Geçersiz arama parametreleri.'
-        : 'Geçersiz istek gövdesi.'
+        ? e.errors[0]?.message ?? 'Invalid search parameters.'
+        : 'Invalid request body.'
     return NextResponse.json({ error: msg }, { status: 400 })
   }
 
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
             ? e.message
             : e instanceof Error
               ? e.message
-              : 'Arama sırasında beklenmeyen bir hata oluştu.'
+              : 'An unexpected error occurred during the search.'
         send({ status: 'error', message })
       } finally {
         controller.close()

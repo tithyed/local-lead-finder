@@ -27,8 +27,8 @@ export default async function AdminSourcesPage() {
       <div>
         <h1 className="text-2xl font-semibold">{TR.admin.sourcesTitle}</h1>
         <p className="text-sm text-muted-foreground">
-          AI kaynakları için sağlayıcı, model ve API anahtarını buradan yönetin. Anahtarlar
-          şifrelenerek saklanır ve hiçbir ekranda geri gösterilmez.
+          Manage providers, models, and API keys for AI sources here. Keys are encrypted
+          and are never displayed again.
         </p>
       </div>
       <SourcesPanel sources={rows} />

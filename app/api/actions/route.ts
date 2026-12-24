@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     const body = createSchema.parse(await req.json())
 
     if (!isValidTemplate(body.templateId)) {
-      return NextResponse.json({ error: 'Geçersiz şablon.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid template.' }, { status: 400 })
     }
     const lead = await prisma.lead.findFirst({ where: { id: body.leadId, tenantId } })
     if (!lead) return NextResponse.json({ error: TR.common.noRecords }, { status: 404 })
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ action, site }, { status: 201 })
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Form alanlarını kontrol edin.' }, { status: 400 })
+      return NextResponse.json({ error: 'Check the form fields.' }, { status: 400 })
     }
     return apiError(e)
   }

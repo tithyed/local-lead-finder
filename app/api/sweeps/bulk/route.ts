@@ -21,7 +21,7 @@ const schema = z
     limitPerProvince: z.number().int().min(50).max(500).default(200),
     websiteStatus: z.enum(['any', 'no_website', 'broken', 'working', 'opportunity']).default('opportunity'),
   })
-  .refine((d) => d.categoryKey || d.categoryText, { message: 'Kategori seçin veya yazın.' })
+  .refine((d) => d.categoryKey || d.categoryText, { message: 'Choose or enter a category.' })
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
     if (targets.length === 0) {
       return NextResponse.json(
-        { error: 'Geçerli il bulunamadı. İl adlarını kontrol edin.' },
+        { error: 'No valid province found. Check the province names.' },
         { status: 400 }
       )
     }
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json(
-        { error: e.errors[0]?.message ?? 'Geçersiz parametreler.' },
+        { error: e.errors[0]?.message ?? 'Invalid parameters.' },
         { status: 400 }
       )
     }

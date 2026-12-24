@@ -17,41 +17,41 @@ export interface LeadColumn {
 
 export const LEAD_COLUMNS: LeadColumn[] = [
   { key: 'id', header: 'Lead ID', width: 26, editable: false, hidden: true },
-  { key: 'name', header: 'İşletme Adı', width: 32, editable: false },
-  { key: 'category', header: 'Kategori', width: 18, editable: false },
-  { key: 'city', header: 'Şehir', width: 14, editable: false },
-  { key: 'district', header: 'İlçe', width: 14, editable: false },
-  { key: 'address', header: 'Adres', width: 40, editable: false },
-  { key: 'phone', header: 'Telefon', width: 18, editable: true },
-  { key: 'email', header: 'E-posta', width: 24, editable: true },
+  { key: 'name', header: 'Business Name', width: 32, editable: false },
+  { key: 'category', header: 'Category', width: 18, editable: false },
+  { key: 'city', header: 'City', width: 14, editable: false },
+  { key: 'district', header: 'District', width: 14, editable: false },
+  { key: 'address', header: 'Address', width: 40, editable: false },
+  { key: 'phone', header: 'Phone', width: 18, editable: true },
+  { key: 'email', header: 'Email', width: 24, editable: true },
   { key: 'website', header: 'Website', width: 28, editable: true },
-  { key: 'websiteHealth', header: 'Site Durumu', width: 16, editable: false },
-  { key: 'aiScore', header: 'AI Skor', width: 9, editable: false, type: 'number' },
-  { key: 'aiNote', header: 'AI Notu', width: 38, editable: false },
-  { key: 'stage', header: 'Aşama', width: 18, editable: true, validation: 'stages' },
-  { key: 'feedback', header: 'Geri Dönüş Notu', width: 44, editable: true },
-  { key: 'lastContactAt', header: 'Son Temas', width: 14, editable: true, type: 'date' },
-  { key: 'dataSource', header: 'Kaynak', width: 18, editable: false },
+  { key: 'websiteHealth', header: 'Website Status', width: 16, editable: false },
+  { key: 'aiScore', header: 'AI Score', width: 9, editable: false, type: 'number' },
+  { key: 'aiNote', header: 'AI Note', width: 38, editable: false },
+  { key: 'stage', header: 'Stage', width: 18, editable: true, validation: 'stages' },
+  { key: 'feedback', header: 'Follow-Up Note', width: 44, editable: true },
+  { key: 'lastContactAt', header: 'Last Contact', width: 14, editable: true, type: 'date' },
+  { key: 'dataSource', header: 'Source', width: 18, editable: false },
 ]
 
-const SHEET_ROWS = 'Adaylar'
-const SHEET_SUMMARY = 'Özet'
-const SHEET_LOOKUP = 'Liste'
+const SHEET_ROWS = 'Leads'
+const SHEET_SUMMARY = 'Summary'
+const SHEET_LOOKUP = 'List'
 
 export const HEALTH_LABELS: Record<string, string> = {
-  unknown: 'Bilinmiyor',
-  no_website: 'Web sitesi yok',
-  green: 'Çalışıyor',
-  yellow: 'Sorunlu',
-  red: 'Açılmıyor',
+  unknown: 'Unknown',
+  no_website: 'No website',
+  green: 'Working',
+  yellow: 'Issues',
+  red: 'Inaccessible',
 }
 
 export const SOURCE_LABELS: Record<string, string> = {
   overpass: 'OpenStreetMap',
-  ai_search: 'AI Araması',
+  ai_search: 'AI Search',
   google_places: 'Google Places',
-  csv_import: 'Excel İçe Aktarma',
-  manual: 'Manuel Giriş',
+  csv_import: 'Excel Import',
+  manual: 'Manual Entry',
 }
 
 export interface ExportLead {
@@ -159,8 +159,8 @@ export async function buildLeadsWorkbook(
           allowBlank: true,
           formulae: [stageRange],
           showErrorMessage: true,
-          errorTitle: 'Geçersiz aşama',
-          error: 'Lütfen açılır listeden bir aşama seçin.',
+          errorTitle: 'Invalid stage',
+          error: 'Please select a stage from the dropdown.',
         }
       }
     }
@@ -222,31 +222,31 @@ function buildSummarySheet(wb: ExcelJS.Workbook, leads: ExportLead[], opts: Buil
     if (bold) row.font = { bold: true }
   }
 
-  write(opts.title ?? 'Aday Listesi', '', true)
-  write('Kiracı', opts.tenantName ?? '-')
-  write('Dışa aktarım', new Date().toLocaleString('tr-TR'))
-  write('Toplam kayıt', leads.length)
-  write('Ortalama AI skoru', avg ?? '-')
+  write(opts.title ?? 'Lead List', '', true)
+  write('Workspace', opts.tenantName ?? '-')
+  write('Exported', new Date().toLocaleString('en-US'))
+  write('Total records', leads.length)
+  write('Average AI score', avg ?? '-')
   ws.addRow({})
 
-  write('Aşamaya göre', '', true)
+  write('By stage', '', true)
   for (const stage of STAGES) {
     write(stage.label, leads.filter((l) => l.stage === stage.value).length)
   }
   ws.addRow({})
 
-  write('Site durumuna göre', '', true)
+  write('By website status', '', true)
   for (const [key, label] of Object.entries(HEALTH_LABELS)) {
     write(label, leads.filter((l) => l.websiteHealth === key).length)
   }
   ws.addRow({})
 
-  write('Nasıl kullanılır?', '', true)
-  write('1.', '"Adaylar" sayfasında Aşama sütununu açılır listeden seçin.')
-  write('2.', 'Geri Dönüş Notu ve Son Temas alanlarını doldurun.')
-  write('3.', 'Telefon / E-posta / Website düzeltmelerini aynı satırda yapın.')
-  write('4.', 'Yeni aday için en alta satır ekleyin; Lead ID boş kalsın.')
-  write('5.', 'Dosyayı kaydedip uygulamada "Excel\'den Güncelle" ile yükleyin.')
+  write('How to use', '', true)
+  write('1.', 'Select a stage from the dropdown on the Leads sheet.')
+  write('2.', 'Fill in the Follow-Up Note and Last Contact fields.')
+  write('3.', 'Update Phone, Email, or Website in the same row.')
+  write('4.', 'Add a new lead at the bottom and leave the Lead ID blank.')
+  write('5.', 'Save the file and upload it with "Update from Excel" in the app.')
 }
 
 // ------------------------------------------------------------------ içe aktarım
@@ -317,12 +317,12 @@ export async function parseLeadsWorkbook(buffer: Buffer): Promise<ParsedRow[]> {
     await wb.xlsx.load(buffer as unknown as ArrayBuffer)
   } catch {
     throw new ExcelParseError(
-      'Dosya okunamadı. Uygulamadan indirdiğiniz .xlsx dosyasını düzenleyip yükleyin.'
+      'The file could not be read. Edit and upload the .xlsx file downloaded from the app.'
     )
   }
 
   const ws = wb.getWorksheet(SHEET_ROWS) ?? wb.worksheets[0]
-  if (!ws) throw new ExcelParseError('Excel dosyasında sayfa bulunamadı.')
+  if (!ws) throw new ExcelParseError('No worksheet was found in the Excel file.')
 
   const headerRow = ws.getRow(1)
   const index = new Map<string, number>()
@@ -335,7 +335,7 @@ export async function parseLeadsWorkbook(buffer: Buffer): Promise<ParsedRow[]> {
 
   if (!index.has('name')) {
     throw new ExcelParseError(
-      '"İşletme Adı" sütunu bulunamadı. Başlık satırını silmeyin; uygulamadan indirdiğiniz dosyayı kullanın.'
+      '"Business Name" column not found. Do not delete the header row; use the file downloaded from the app.'
     )
   }
 
@@ -369,12 +369,12 @@ export async function parseLeadsWorkbook(buffer: Buffer): Promise<ParsedRow[]> {
       city: cellText(at(row, 'city')),
       district: cellText(at(row, 'district')),
       address: cellText(at(row, 'address')),
-      error: stageText && !stage ? `Tanınmayan aşama: "${stageText}"` : undefined,
+      error: stageText && !stage ? `Unrecognized stage: "${stageText}"` : undefined,
     })
   }
 
   if (rows.length === 0) {
-    throw new ExcelParseError('Dosyada veri satırı yok.')
+    throw new ExcelParseError('The file contains no data rows.')
   }
 
   return rows

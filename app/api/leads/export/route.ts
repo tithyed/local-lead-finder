@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 
     const buffer = await buildLeadsWorkbook(leads, {
       includeStage: true,
-      title: 'Müşteri Adayları',
+      title: 'Leads',
       tenantName: tenant?.name,
     })
 

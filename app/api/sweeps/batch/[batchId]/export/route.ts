@@ -40,7 +40,7 @@ export async function GET(_req: Request, { params }: { params: { batchId: string
       })),
       {
         includeStage: false,
-        title: searches[0].batchLabel ?? 'Türkiye Geneli Tarama',
+        title: searches[0].batchLabel ?? 'Nationwide Scan',
         tenantName: tenant?.name,
       }
     )
