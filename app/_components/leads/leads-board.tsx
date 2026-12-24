@@ -37,6 +37,7 @@ import { ExcelImportDialog } from '@/app/_components/leads/excel-import-dialog'
 import { CsvImportDialog } from '@/app/_components/leads/csv-import-dialog'
 import { STAGES } from '@/lib/leads/stages'
 import { TR } from '@/lib/i18n/tr'
+import type { HealthDetail } from '@/lib/health/checker'
 
 export interface LeadRow {
   id: string
@@ -50,9 +51,51 @@ export interface LeadRow {
   website: string | null
   stage: string
   websiteHealth: string
+  healthDetail: HealthDetail | null
+  extra: unknown
   dataSource: string
   aiScore: number | null
   aiNote: string | null
+}
+
+function healthLabel(detail: HealthDetail | null): string | undefined {
+  if (detail?.socialOnly) return TR.health.socialLinkOnly
+  if (detail?.botBlocked) return TR.health.blockedByFirewall
+  return undefined
+}
+
+function healthHint(detail: HealthDetail | null): string | null {
+  if (!detail) return null
+  const hints: string[] = []
+  if (detail.dnsFailure) hints.push(TR.health.dnsFailed)
+  if (detail.httpStatus != null) hints.push(`${TR.health.http} ${detail.httpStatus}`)
+  if (detail.sslValid === false) {
+    hints.push(
+      detail.sslError === 'CERT_HAS_EXPIRED' ? TR.health.sslExpired : TR.health.sslInvalid
+    )
+  } else if (detail.sslValid === true) {
+    hints.push(TR.health.sslValid)
+  }
+  if (detail.parkedHint) hints.push(TR.health.parkedForSale)
+  if (detail.copyrightYear != null) {
+    hints.push(`${TR.health.copyright} ${detail.copyrightYear}`)
+  }
+  if (detail.mobileViewport === false) hints.push(TR.health.noMobileViewport)
+  else if (detail.mobileViewport === true) hints.push(TR.health.mobileViewport)
+  if (detail.usesHttps === false) hints.push(TR.health.notHttps)
+  if (hints.length === 0 && detail.reason) hints.push(detail.reason)
+  return hints.join(' · ') || null
+}
+
+function reviewSummary(extra: unknown): string | null {
+  if (extra == null || typeof extra !== 'object' || Array.isArray(extra)) return null
+  const data = extra as Record<string, unknown>
+  const parts: string[] = []
+  if (typeof data.review_rating === 'number') parts.push(`${data.review_rating} rating`)
+  if (typeof data.review_count === 'number') {
+    parts.push(`${data.review_count.toLocaleString('en-US')} reviews`)
+  }
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 // Kaynak lib/leads/stages.ts — mevcut import yolları kırılmasın diye buradan da dışa aktarılıyor.
@@ -66,6 +109,8 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
   const [addOpen, setAddOpen] = useState(false)
   const [newLead, setNewLead] = useState({ name: '', category: '', phone: '', city: '', website: '' })
   const [busy, setBusy] = useState(false)
+  const [healthChecking, setHealthChecking] = useState(false)
+  const [healthProgress, setHealthProgress] = useState<{ done: number; total: number } | null>(null)
 
   useEffect(() => {
     setLeads(initialLeads)
@@ -120,6 +165,41 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
     setLeads((ls) => [data.lead, ...ls])
   }
 
+  async function checkUnknownWebsites() {
+    const targets = leads.filter((lead) => lead.websiteHealth === 'unknown' && lead.website)
+    if (targets.length === 0) {
+      toast.info(TR.health.noUnknownWebsites)
+      return
+    }
+
+    const batchSize = 10
+    let completed = 0
+    setHealthChecking(true)
+    setHealthProgress({ done: 0, total: targets.length })
+    try {
+      for (let i = 0; i < targets.length; i += batchSize) {
+        const batch = targets.slice(i, i + batchSize)
+        const res = await fetch('/api/health-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ leadIds: batch.map((lead) => lead.id) }),
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data?.error ?? TR.common.genericError)
+
+        completed += batch.length
+        setHealthProgress({ done: completed, total: targets.length })
+      }
+      toast.success(`${TR.health.checkedWebsites} ${completed}.`)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : TR.common.genericError)
+    } finally {
+      router.refresh()
+      setHealthChecking(false)
+      setHealthProgress(null)
+    }
+  }
+
   // Dışa aktarım sunucuda üretilir: biçimlendirme + açılır listeler istemcide mümkün değil
   // ve tabloya yüklenen 1000 kayıt limitine takılmadan tüm liste indirilebilir.
   const exportHref = filter ? `/api/leads/export?q=${encodeURIComponent(filter)}` : '/api/leads/export'
@@ -155,6 +235,16 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
           </Button>
           <ExcelImportDialog />
           <CsvImportDialog />
+          <Button
+            variant="outline"
+            className="gap-1"
+            onClick={checkUnknownWebsites}
+            disabled={healthChecking}
+          >
+            {healthChecking
+              ? `${TR.health.checkingWebsites} ${healthProgress?.done ?? 0}/${healthProgress?.total ?? 0}`
+              : TR.health.checkUnknown}
+          </Button>
           <Dialog open={addOpen} onOpenChange={setAddOpen}>
             <DialogTrigger asChild>
               <Button className="gap-1">
@@ -242,7 +332,11 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
                         </Link>
                         <div className="flex items-center justify-between gap-1">
                           <div className="flex items-center gap-1">
-                            <HealthBadge status={lead.websiteHealth} />
+                            <HealthBadge
+                              status={lead.websiteHealth}
+                              label={healthLabel(lead.healthDetail)}
+                              title={lead.healthDetail?.reason}
+                            />
                             <AiScoreBadge score={lead.aiScore} note={lead.aiNote} />
                           </div>
                           {lead.phone && (
@@ -252,6 +346,16 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
                             </span>
                           )}
                         </div>
+                        {healthHint(lead.healthDetail) && (
+                          <p className="text-xs text-muted-foreground">
+                            {healthHint(lead.healthDetail)}
+                          </p>
+                        )}
+                        {reviewSummary(lead.extra) && (
+                          <p className="text-xs text-muted-foreground">
+                            {reviewSummary(lead.extra)}
+                          </p>
+                        )}
                         <Select
                           value={lead.stage}
                           onValueChange={(v) => changeStage(lead.id, v)}
@@ -285,6 +389,7 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
                 <TableHead>{TR.searchPage.colPhone}</TableHead>
                 <TableHead>{TR.searchPage.colWebsite}</TableHead>
                 <TableHead>{TR.searchPage.colHealth}</TableHead>
+                <TableHead>Reviews</TableHead>
                 <TableHead className="w-20">{TR.ai.scoreColumn}</TableHead>
                 <TableHead>{TR.leads.stageLabel}</TableHead>
               </TableRow>
@@ -301,7 +406,21 @@ export function LeadsBoard({ initialLeads }: { initialLeads: LeadRow[] }) {
                   <TableCell>{lead.phone ?? '—'}</TableCell>
                   <TableCell className="max-w-48 truncate">{lead.website ?? '—'}</TableCell>
                   <TableCell>
-                    <HealthBadge status={lead.websiteHealth} />
+                    <div className="space-y-1">
+                      <HealthBadge
+                        status={lead.websiteHealth}
+                        label={healthLabel(lead.healthDetail)}
+                        title={lead.healthDetail?.reason}
+                      />
+                      {healthHint(lead.healthDetail) && (
+                        <p className="text-xs text-muted-foreground">
+                          {healthHint(lead.healthDetail)}
+                        </p>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {reviewSummary(lead.extra) ?? '—'}
                   </TableCell>
                   <TableCell>
                     <AiScoreBadge score={lead.aiScore} note={lead.aiNote} />

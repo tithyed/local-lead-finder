@@ -11,7 +11,10 @@ const MAX_HTML_BYTES = 250_000
 const MIN_MEANINGFUL_BYTES = 512
 
 const PARKED_HINTS = [
+  'buy this domain',
   'domain is for sale',
+  'parked free',
+  'this domain may be for sale',
   'bu alan adı satılıktır',
   'bu domain satılıktır',
   'alan adı satın al',
@@ -42,6 +45,14 @@ export interface HealthDetail {
   bodyBytes?: number
   parkedHint?: string
   errorCode?: string
+  sslValid?: boolean
+  sslError?: string
+  dnsFailure?: boolean
+  botBlocked?: boolean
+  socialOnly?: boolean
+  copyrightYear?: number
+  mobileViewport?: boolean
+  usesHttps?: boolean
 }
 
 export interface HealthResult {
@@ -62,10 +73,86 @@ export function normalizeWebsiteUrl(raw: string | null | undefined): string | nu
   }
 }
 
+const SOCIAL_HOSTS = [
+  'instagram.com',
+  'facebook.com',
+  'tiktok.com',
+  'linktr.ee',
+  'linkedin.com',
+  'youtube.com',
+  'x.com',
+  'twitter.com',
+  'beacons.ai',
+  'bio.site',
+]
+
+function isSocialUrl(url: URL): boolean {
+  const hostname = url.hostname.toLowerCase().replace(/^www\./, '')
+  return SOCIAL_HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`))
+}
+
+function readCopyrightYear(html: string): number | undefined {
+  const footer = html.match(/<footer\b[\s\S]*?<\/footer>/i)?.[0] ?? html
+  const matches = footer.matchAll(
+    /(?:©|&copy;|copyright)\s*((?:19|20)\d{2})(?:\s*[-–—]\s*((?:19|20)\d{2}))?/gi
+  )
+  let latest: number | undefined
+  for (const match of matches) {
+    const year = Number(match[2] ?? match[1])
+    if (latest == null || year > latest) latest = year
+  }
+  return latest
+}
+
+function hasMobileViewport(html: string): boolean {
+  return (html.match(/<meta\b[^>]*>/gi) ?? []).some((tag) =>
+    /\bname\s*=\s*["']viewport["']/i.test(tag)
+  )
+}
+
+function isBotChallenge(res: Response, body: string): boolean {
+  if (res.status === 403 || res.status === 429) return true
+  if (/challenge/i.test(res.headers.get('cf-mitigated') ?? '')) return true
+  return /cf-chl-|challenge-platform|checking your browser|verify you are human|attention required|bot detection|just a moment\.\.\.|enable javascript and cookies to continue|cloudflare.{0,40}(?:challenge|security|verify)|(?:challenge|security|verify).{0,40}cloudflare/i.test(
+    body
+  )
+}
+
+async function readResponseBody(res: Response): Promise<{ html: string; bytes: number }> {
+  const reader = res.body?.getReader()
+  if (!reader) {
+    const html = (await res.text()).slice(0, MAX_HTML_BYTES)
+    return { html, bytes: new TextEncoder().encode(html).byteLength }
+  }
+
+  const decoder = new TextDecoder('utf-8', { fatal: false })
+  let html = ''
+  let bytes = 0
+  while (bytes < MAX_HTML_BYTES) {
+    const { done, value } = await reader.read()
+    if (done) break
+    bytes += value.byteLength
+    html += decoder.decode(value, { stream: true })
+  }
+  try {
+    await reader.cancel()
+  } catch {}
+  return { html, bytes }
+}
+
 export async function checkWebsiteHealth(rawUrl: string | null | undefined): Promise<HealthResult> {
   const url = normalizeWebsiteUrl(rawUrl)
   if (!url) {
     return { status: 'no_website', detail: { reason: 'No website' } }
+  }
+
+  const parsedUrl = new URL(url)
+  const usesHttps = parsedUrl.protocol === 'https:'
+  if (isSocialUrl(parsedUrl)) {
+    return {
+      status: 'yellow',
+      detail: { reason: 'Social Link Only', socialOnly: true, usesHttps },
+    }
   }
 
   const controller = new AbortController()
@@ -80,73 +167,87 @@ export async function checkWebsiteHealth(rawUrl: string | null | undefined): Pro
       },
       redirect: 'follow',
     })
-    clearTimeout(timer)
-
-    if (!res.ok) {
-      return {
-        status: 'red',
-        detail: { httpStatus: res.status, reason: `Website returned an error (${res.status})` },
-      }
-    }
-
-    let html = ''
-    let total = 0
-    const reader = res.body?.getReader()
-    if (reader) {
-      const decoder = new TextDecoder('utf-8', { fatal: false })
-      while (total < MAX_HTML_BYTES) {
-        const { done, value } = await reader.read()
-        if (done) break
-        total += value.byteLength
-        html += decoder.decode(value, { stream: true })
-      }
-      try {
-        await reader.cancel()
-      } catch {}
-    } else {
-      html = (await res.text()).slice(0, MAX_HTML_BYTES)
-      total = html.length
-    }
-
+    const { html, bytes } = await readResponseBody(res)
     const lower = html.toLowerCase()
+    const copyrightYear = readCopyrightYear(html)
+    const responseUsesHttps = new URL(res.url || url).protocol === 'https:'
+    const commonDetail = {
+      httpStatus: res.status,
+      bodyBytes: bytes,
+      usesHttps: responseUsesHttps,
+      ...(responseUsesHttps ? { sslValid: true } : {}),
+      ...(copyrightYear != null ? { copyrightYear } : {}),
+      mobileViewport: hasMobileViewport(html),
+    }
+
+    if (isBotChallenge(res, lower)) {
+      return {
+        status: 'yellow',
+        detail: { ...commonDetail, reason: 'Blocked by Firewall (check manually)', botBlocked: true },
+      }
+    }
+
     const parkedHit = PARKED_HINTS.find((hint) => lower.includes(hint))
     if (parkedHit) {
       return {
         status: 'yellow',
         detail: {
-          httpStatus: res.status,
-          reason: 'Parked or suspended website',
+          ...commonDetail,
+          reason: 'Parked / for-sale domain',
           parkedHint: parkedHit,
-          bodyBytes: total,
         },
       }
     }
-    if (total < MIN_MEANINGFUL_BYTES) {
+
+    if (!res.ok) {
+      return {
+        status: 'red',
+        detail: { ...commonDetail, reason: `Website returned an error (${res.status})` },
+      }
+    }
+
+    if (bytes < MIN_MEANINGFUL_BYTES) {
       return {
         status: 'yellow',
-        detail: { httpStatus: res.status, reason: 'Nearly empty page', bodyBytes: total },
+        detail: { ...commonDetail, reason: 'Nearly empty page' },
       }
     }
     return {
       status: 'green',
-      detail: { httpStatus: res.status, reason: 'Website is working', bodyBytes: total },
+      detail: { ...commonDetail, reason: 'Website is working' },
     }
   } catch (err: any) {
-    clearTimeout(timer)
     if (err?.name === 'AbortError') {
-      return { status: 'red', detail: { reason: 'Timeout — website did not respond' } }
+      return {
+        status: 'red',
+        detail: { reason: 'Timeout — website did not respond', usesHttps },
+      }
     }
     const code: string | undefined = err?.cause?.code ?? err?.code
     if (code && CERT_ERROR_CODES.has(code)) {
       return {
         status: 'yellow',
-        detail: { reason: 'SSL certificate error', errorCode: code },
+        detail: {
+          reason: code === 'CERT_HAS_EXPIRED' ? 'SSL certificate expired' : 'Invalid SSL certificate',
+          errorCode: code,
+          sslValid: false,
+          sslError: code,
+          usesHttps: true,
+        },
+      }
+    }
+    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === 'ENODATA') {
+      return {
+        status: 'red',
+        detail: { reason: 'DNS lookup failed', errorCode: code, dnsFailure: true, usesHttps },
       }
     }
     return {
       status: 'red',
-      detail: { reason: 'Website could not be reached', errorCode: code },
+      detail: { reason: 'Website could not be reached', errorCode: code, usesHttps },
     }
+  } finally {
+    clearTimeout(timer)
   }
 }
 

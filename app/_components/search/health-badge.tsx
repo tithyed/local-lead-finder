@@ -9,11 +9,19 @@ const HEALTH_CONFIG: Record<string, { label: string; className: string }> = {
   unknown: { label: TR.health.unknown, className: 'bg-muted text-muted-foreground hover:bg-muted' },
 }
 
-export function HealthBadge({ status, title }: { status: string; title?: string }) {
+export function HealthBadge({
+  status,
+  title,
+  label,
+}: {
+  status: string
+  title?: string
+  label?: string
+}) {
   const config = HEALTH_CONFIG[status] ?? HEALTH_CONFIG.unknown
   return (
     <Badge variant="secondary" className={config.className} title={title}>
-      {config.label}
+      {label ?? config.label}
     </Badge>
   )
 }

@@ -23,6 +23,8 @@ export default async function LeadsPage() {
       website: true,
       stage: true,
       websiteHealth: true,
+      healthDetail: true,
+      extra: true,
       dataSource: true,
       aiScore: true,
       aiNote: true,
