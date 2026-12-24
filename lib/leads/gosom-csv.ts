@@ -17,6 +17,10 @@ export interface GosomCsvParseResult {
   skippedRows: number
 }
 
+function normalizeHeader(header: string): string {
+  return header.replace(/\uFEFF/g, '').trim().toLocaleLowerCase('en-US')
+}
+
 function value(row: Record<string, string>, key: string): string {
   return String(row[key] ?? '').trim()
 }
@@ -46,9 +50,7 @@ export function parseGosomCsv(text: string): GosomCsvParseResult {
   const records = parse(text, {
     bom: true,
     columns: (headers: string[]) => {
-      const normalized = headers.map((header) =>
-        header.replace(/^\uFEFF+/, '').trim().toLocaleLowerCase('en-US')
-      )
+      const normalized = headers.map(normalizeHeader)
       hasTitleColumn = normalized.includes('title')
       return normalized
     },
